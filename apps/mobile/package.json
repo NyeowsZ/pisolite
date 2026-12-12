@@ -8,7 +8,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test lib/__tests__/storage.test.ts lib/__tests__/offline-store.test.ts lib/__tests__/jwt.test.ts lib/__tests__/api-url.test.ts lib/__tests__/api-client.test.ts"
   },
   "dependencies": {
     "@pisolite/shared": "workspace:*",
