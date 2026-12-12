@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/offline-otp.test.ts"
+    "test": "node --import tsx --test src/offline-otp.test.ts src/schemas.test.ts src/errors.test.ts"
   },
   "dependencies": {
     "@noble/hashes": "^1.7.1",
