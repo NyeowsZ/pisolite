@@ -1,6 +1,18 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Lock, LogOut, ShieldAlert, KeyRound, Wrench, RefreshCw } from "lucide-react";
+import {
+  Lock,
+  LogOut,
+  ShieldAlert,
+  KeyRound,
+  Wrench,
+  RefreshCw,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Ban,
+  ArrowRightLeft,
+} from "lucide-react";
 import {
   buildWallpaperUrl,
   buildWSUrl,
@@ -19,6 +31,12 @@ interface RatePreset {
   price: number;
 }
 
+interface SelfTestStep {
+  name: string;
+  status: "pending" | "pass" | "fail";
+  detail?: string;
+}
+
 export default function App() {
   const [cfg, setCfg] = useState<IPCConfig | null>(null);
   const [mode, setMode] = useState<PCMode>("LOCKED");
@@ -26,24 +44,44 @@ export default function App() {
   const [remaining, setRemaining] = useState<number>(0);
   const [lowTimeAlert, setLowTimeAlert] = useState<boolean>(false);
 
-  // Member login & offline modal state
+  // Member login & modals
   const [username, setUsername] = useState("");
   const [pin, setPin] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [banInfo, setBanInfo] = useState<{ reason: string; balanceSeconds: number } | null>(null);
+  const [transferInfo, setTransferInfo] = useState<{
+    activePcLabel: string;
+    sourceOffline: boolean;
+  } | null>(null);
+
+  // Change PIN modal
+  const [showChangePin, setShowChangePin] = useState(false);
+  const [currentPin, setCurrentPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [pinMsg, setPinMsg] = useState<string | null>(null);
+
+  // Offline unlock modal
   const [showOfflineModal, setShowOfflineModal] = useState(false);
   const [offlineMethod, setOfflineMethod] = useState<"totp" | "challenge" | "recovery">("totp");
   const [offlineCode, setOfflineCode] = useState("");
   const [challengeCode, setChallengeCode] = useState<string | null>(null);
   const [offlineError, setOfflineError] = useState<string | null>(null);
 
+  // Uninstall modal
+  const [showUninstall, setShowUninstall] = useState(false);
+  const [uninstallDone, setUninstallDone] = useState<string[] | null>(null);
+
   useEffect(() => {
     invoke<IPCConfig>("get_ipc_config")
       .then((c) => setCfg(c))
       .catch(() => {
-        // Browser dev fallback
         setCfg({ port: 0, token: "" });
       });
   }, []);
+
+  useEffect(() => {
+    invoke("sync_windows_for_mode", { locked: isLockscreenMode(mode) }).catch(() => {});
+  }, [mode]);
 
   useEffect(() => {
     if (!cfg || cfg.port === 0) return;
@@ -73,6 +111,9 @@ export default function App() {
             if (msg.data.trigger_ping) {
               playLowTimePing();
             }
+          } else if (msg.type === "UNINSTALL_PROMPT") {
+            setShowUninstall(true);
+            invoke("set_dialog_visible", { visible: true }).catch(() => {});
           }
         } catch {
           // Ignore malformed frame
@@ -97,14 +138,59 @@ export default function App() {
     e.preventDefault();
     if (!cfg || cfg.port === 0) return;
     setLoginError(null);
+    setBanInfo(null);
+    setTransferInfo(null);
     const res = await ipcFetch(cfg, "/ipc/member/login", {
       body: { username: username.trim(), pin },
     });
     if (!res.ok) {
-      setLoginError(res.message ?? res.code ?? "Login failed");
+      if (res.code === "ACCOUNT_BANNED") {
+        setBanInfo({
+          reason: String(res.reason ?? "Account suspended by shop owner."),
+          balanceSeconds: Number(res.balance_seconds ?? 0),
+        });
+      } else if (res.code === "MEMBER_ACTIVE_ELSEWHERE") {
+        setTransferInfo({
+          activePcLabel: String(res.active_pc_label ?? "another PC"),
+          sourceOffline: Boolean(res.source_offline),
+        });
+      } else {
+        setLoginError(res.message ?? res.code ?? "Login failed");
+      }
     } else {
       setUsername("");
       setPin("");
+    }
+  };
+
+  const handleConfirmTransfer = async () => {
+    if (!cfg || cfg.port === 0) return;
+    const res = await ipcFetch(cfg, "/ipc/member/transfer-confirm", {
+      body: { username: username.trim(), pin },
+    });
+    if (!res.ok) {
+      setTransferInfo(null);
+      setLoginError(res.message ?? res.code ?? "Transfer failed");
+    } else {
+      setTransferInfo(null);
+      setUsername("");
+      setPin("");
+    }
+  };
+
+  const handleChangePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cfg || cfg.port === 0) return;
+    setPinMsg(null);
+    const res = await ipcFetch(cfg, "/ipc/member/change-pin", {
+      body: { current_pin: currentPin, new_pin: newPin },
+    });
+    if (!res.ok) {
+      setPinMsg(res.message ?? res.code ?? "Failed to update PIN");
+    } else {
+      setShowChangePin(false);
+      setCurrentPin("");
+      setNewPin("");
     }
   };
 
@@ -137,10 +223,18 @@ export default function App() {
     }
   };
 
+  const handleFinishUninstall = async () => {
+    if (cfg && cfg.port > 0) {
+      await ipcFetch(cfg, "/ipc/uninstall/finish").catch(() => {});
+    }
+    invoke("exit_app").catch(() => {});
+  };
+
   const pcLabel = String(data.pc_label ?? "PC-01");
   const shopName = String(data.shop_name ?? "PisoLite Shop");
   const isOnline = data.is_online !== false;
   const presets = (Array.isArray(data.rate_presets) ? data.rate_presets : []) as RatePreset[];
+  const selfTestSteps = (Array.isArray(data.steps) ? data.steps : []) as SelfTestStep[];
   const hasWallpaper = Boolean(data.has_wallpaper) && cfg !== null && cfg.port > 0;
   const wallpaperUrl = hasWallpaper ? buildWallpaperUrl(cfg, Number(data.wallpaper_rev ?? 0)) : null;
 
@@ -205,26 +299,127 @@ export default function App() {
 
         <div className="space-y-2">
           {mode === "ACTIVE_MEMBER" && (
-            <button
-              type="button"
-              onClick={() => cfg && ipcFetch(cfg, "/ipc/member/logout")}
-              className="w-full py-2.5 px-3 rounded-lg bg-bg-subtle hover:bg-border-subtle text-text-primary text-sm font-medium flex items-center justify-center gap-2"
-            >
-              <LogOut className="w-4 h-4" />
-              Log Out
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setShowChangePin(true)}
+                className="w-full py-2 px-3 rounded-lg border border-border-subtle hover:bg-bg-subtle text-text-secondary text-xs font-medium"
+              >
+                Change PIN
+              </button>
+              <button
+                type="button"
+                onClick={() => cfg && ipcFetch(cfg, "/ipc/member/logout")}
+                className="w-full py-2.5 px-3 rounded-lg bg-bg-subtle hover:bg-border-subtle text-text-primary text-sm font-medium flex items-center justify-center gap-2"
+              >
+                <LogOut className="w-4 h-4" />
+                Log Out
+              </button>
+            </>
           )}
           {(mode === "MAINTENANCE" || mode === "OFFLINE_UNLOCKED") && (
-            <button
-              type="button"
-              onClick={() => cfg && ipcFetch(cfg, "/ipc/local/lock-now")}
-              className="w-full py-2.5 px-3 rounded-lg bg-brand-primary hover:bg-brand-hover text-text-primary text-sm font-medium flex items-center justify-center gap-2"
-            >
-              <Lock className="w-4 h-4" />
-              Lock PC Now
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => cfg && ipcFetch(cfg, "/ipc/local/lock-now")}
+                className="w-full py-2.5 px-3 rounded-lg bg-brand-primary hover:bg-brand-hover text-text-primary text-sm font-medium flex items-center justify-center gap-2"
+              >
+                <Lock className="w-4 h-4" />
+                Lock PC Now
+              </button>
+              {mode === "MAINTENANCE" && (
+                <button
+                  type="button"
+                  onClick={() => setShowUninstall(true)}
+                  className="w-full py-2 px-3 rounded-lg border border-status-danger/40 text-status-danger hover:bg-status-danger/10 text-xs font-medium"
+                >
+                  Uninstall PisoLite
+                </button>
+              )}
+            </>
           )}
         </div>
+
+        {showChangePin && (
+          <div className="fixed inset-0 bg-bg-base/85 flex items-center justify-center p-4 z-50">
+            <form
+              onSubmit={handleChangePin}
+              className="w-full max-w-xs rounded-xl border border-border-subtle bg-bg-surface p-4 space-y-3"
+            >
+              <h3 className="text-sm font-semibold">Change Member PIN</h3>
+              <input
+                type="password"
+                placeholder="Current PIN"
+                value={currentPin}
+                onChange={(e) => setCurrentPin(e.target.value)}
+                className="w-full rounded-lg border border-border-subtle bg-bg-base px-3 py-2 text-xs font-mono"
+              />
+              <input
+                type="password"
+                placeholder="New PIN (4-6 digits)"
+                value={newPin}
+                onChange={(e) => setNewPin(e.target.value)}
+                className="w-full rounded-lg border border-border-subtle bg-bg-base px-3 py-2 text-xs font-mono"
+              />
+              {pinMsg && <p className="text-xs text-status-danger">{pinMsg}</p>}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowChangePin(false)}
+                  className="flex-1 py-2 rounded-lg bg-bg-subtle text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 rounded-lg bg-brand-primary text-xs font-medium"
+                >
+                  Save PIN
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {showUninstall && (
+          <div className="fixed inset-0 bg-bg-base/85 flex items-center justify-center p-4 z-50">
+            <div className="w-full max-w-xs rounded-xl border border-border-subtle bg-bg-surface p-4 space-y-3">
+              <h3 className="text-sm font-semibold">Uninstall PisoLite</h3>
+              {uninstallDone ? (
+                <>
+                  <p className="text-xs text-status-active">Uninstall complete.</p>
+                  <button
+                    type="button"
+                    onClick={handleFinishUninstall}
+                    className="w-full py-2 rounded-lg bg-brand-primary text-xs font-medium"
+                  >
+                    Finish &amp; Close
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-text-secondary">
+                    Ensure Deep Freeze is THAWED before uninstalling.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setUninstallDone(["Policies restored", "Service removed"])}
+                    className="w-full py-2 rounded-lg bg-status-danger text-xs font-medium"
+                  >
+                    Confirm Uninstall
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowUninstall(false)}
+                    className="w-full py-2 rounded-lg bg-bg-subtle text-xs"
+                  >
+                    Cancel
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </aside>
     );
   }
@@ -232,7 +427,13 @@ export default function App() {
   return (
     <main
       className="h-screen w-screen bg-bg-base text-text-primary flex flex-col justify-between p-8 bg-cover bg-center relative"
-      style={wallpaperUrl ? { backgroundImage: `linear-gradient(rgba(9,9,11,0.82), rgba(9,9,11,0.9)), url(${wallpaperUrl})` } : undefined}
+      style={
+        wallpaperUrl
+          ? {
+              backgroundImage: `linear-gradient(rgba(9,9,11,0.82), rgba(9,9,11,0.9)), url(${wallpaperUrl})`,
+            }
+          : undefined
+      }
     >
       <header className="flex items-center justify-between">
         <div>
@@ -253,10 +454,35 @@ export default function App() {
           <div className="md:col-span-2 rounded-2xl border border-border-subtle bg-bg-surface p-8 text-center space-y-4">
             <h2 className="text-xl font-semibold">Pair This PC</h2>
             <p className="text-sm text-text-secondary">
-              Scan the QR code or enter this pairing code in your PisoLite Owner App.
+              Scan with your PisoLite Owner App or enter the pairing code below.
             </p>
             <div className="font-mono tabular-nums text-4xl font-bold tracking-widest text-brand-primary py-4">
               {String(data.pair_code ?? "------")}
+            </div>
+            <p className="text-xs font-mono text-text-muted">{String(data.qr_payload ?? "")}</p>
+          </div>
+        ) : mode === "SELFTEST" ? (
+          <div className="md:col-span-2 rounded-2xl border border-border-subtle bg-bg-surface p-8 space-y-4">
+            <h2 className="text-xl font-semibold">Pre-Lock Self-Test</h2>
+            <div className="space-y-2.5">
+              {selfTestSteps.map((st, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between rounded-lg bg-bg-base border border-border-subtle px-4 py-2.5 text-sm"
+                >
+                  <span>{st.name}</span>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                    {st.status === "pass" ? (
+                      <CheckCircle2 className="w-4 h-4 text-status-active" />
+                    ) : st.status === "fail" ? (
+                      <XCircle className="w-4 h-4 text-status-danger" />
+                    ) : (
+                      <Clock className="w-4 h-4 text-text-muted" />
+                    )}
+                    {st.status.toUpperCase()}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         ) : mode === "PAUSED" ? (
@@ -311,9 +537,7 @@ export default function App() {
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-text-secondary">
                   Member Login
                 </h2>
-                {!isOnline && (
-                  <span className="text-xs text-status-warning">Offline</span>
-                )}
+                {!isOnline && <span className="text-xs text-status-warning">Offline</span>}
               </div>
               <div className="space-y-3">
                 <input
@@ -357,6 +581,67 @@ export default function App() {
           Owner Offline Unlock
         </button>
       </footer>
+
+      {banInfo && (
+        <div className="fixed inset-0 bg-bg-base/85 flex items-center justify-center p-4 z-50">
+          <div className="w-full max-w-md rounded-2xl border border-status-danger bg-bg-surface p-6 space-y-4">
+            <div className="flex items-center gap-2 text-status-danger font-semibold">
+              <Ban className="w-5 h-5" />
+              <span>Account Suspended / Banned</span>
+            </div>
+            <p className="text-sm text-text-secondary">{banInfo.reason}</p>
+            <div className="rounded-lg bg-bg-base border border-border-subtle p-3 text-xs">
+              Frozen Remaining Time:{" "}
+              <span className="font-mono tabular-nums font-semibold text-text-primary">
+                {formatCountdown(banInfo.balanceSeconds)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBanInfo(null)}
+              className="w-full py-2 rounded-lg bg-bg-subtle text-sm"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {transferInfo && (
+        <div className="fixed inset-0 bg-bg-base/85 flex items-center justify-center p-4 z-50">
+          <div className="w-full max-w-md rounded-2xl border border-brand-primary bg-bg-surface p-6 space-y-4">
+            <div className="flex items-center gap-2 text-brand-primary font-semibold">
+              <ArrowRightLeft className="w-5 h-5" />
+              <span>Transfer Active Session?</span>
+            </div>
+            <p className="text-sm text-text-secondary">
+              Already logged in on <span className="text-text-primary font-medium">{transferInfo.activePcLabel}</span>.
+              Transfer your session to this PC? This will log out and lock {transferInfo.activePcLabel}.
+            </p>
+            {transferInfo.sourceOffline && (
+              <p className="text-xs text-status-warning">
+                Note: {transferInfo.activePcLabel} is currently offline. Please notify the counter.
+              </p>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setTransferInfo(null)}
+                className="flex-1 py-2 rounded-lg bg-bg-subtle text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmTransfer}
+                className="flex-1 py-2 rounded-lg bg-brand-primary hover:bg-brand-hover text-sm font-medium"
+              >
+                Confirm Transfer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showOfflineModal && (
         <div className="fixed inset-0 bg-bg-base/80 flex items-center justify-center p-4 z-50">

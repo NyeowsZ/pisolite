@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -36,8 +37,21 @@ func main() {
 }
 
 func runService() {
-	store := config.NewStore(config.DefaultDataDir)
+	dataDir := os.Getenv("PISOLITE_DATA_DIR")
+	if dataDir == "" {
+		dataDir = config.DefaultDataDir
+	}
+	apiBaseURL := os.Getenv("PISOLITE_API_BASE_URL")
+	if apiBaseURL == "" {
+		apiBaseURL = "http://localhost:3000"
+	}
+
+	store := config.NewStore(dataDir)
 	coord := session.NewCoordinator(store)
+	syncEng := session.NewSyncEngine(coord, apiBaseURL)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	uiToken := session.RandomHex(32)
 	helperToken := session.RandomHex(32)
@@ -55,10 +69,14 @@ func runService() {
 		},
 		OfflineUnlock: coord.HandleOfflineUnlock,
 		LocalLockNow: func() map[string]any {
-			return coord.HandleLocalLockNow(context.Background(), nil)
+			return coord.HandleLocalLockNow(ctx, syncEng.Client())
 		},
 		SelfTestRetry: func() map[string]any {
-			return map[string]any{"ok": false, "code": "INVALID_STATE", "message": "Not in ERROR_UNLOCKED"}
+			if coord.Snapshot().Mode != session.ModeErrorUnlocked {
+				return map[string]any{"ok": false, "code": "INVALID_STATE", "message": "Not in ERROR_UNLOCKED"}
+			}
+			go syncEng.RunSelfTest(ctx)
+			return map[string]any{"ok": true}
 		},
 		UninstallPreflight: func() map[string]any {
 			return map[string]any{
@@ -74,16 +92,16 @@ func runService() {
 			return map[string]any{"ok": true}
 		},
 		MemberLogin: func(username, pin string) map[string]any {
-			return map[string]any{"ok": false, "code": "OFFLINE", "message": "Cloud not connected"}
+			return syncEng.RelayMemberLogin(ctx, username, pin)
 		},
 		MemberTransfer: func(username, pin string) map[string]any {
-			return map[string]any{"ok": false, "code": "OFFLINE", "message": "Cloud not connected"}
+			return syncEng.RelayMemberTransfer(ctx, username, pin)
 		},
 		MemberLogout: func() map[string]any {
-			return map[string]any{"ok": false, "code": "INVALID_STATE", "message": "No active member session"}
+			return syncEng.RelayMemberLogout(ctx)
 		},
 		MemberChangePIN: func(currentPIN, newPIN string) map[string]any {
-			return map[string]any{"ok": false, "code": "OFFLINE", "message": "Cloud not connected"}
+			return syncEng.RelayMemberChangePIN(ctx, currentPIN, newPIN)
 		},
 	})
 	coord.IPC = ipcSrv
@@ -92,10 +110,9 @@ func runService() {
 	if err != nil {
 		log.Fatalf("IPC server start failed: %v", err)
 	}
-	log.Printf("PisoLite Agent Service listening on 127.0.0.1:%d", port)
+	log.Printf("PisoLite Agent Service listening on 127.0.0.1:%d (API: %s)", port, apiBaseURL)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	syncEng.Start(ctx)
 
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
@@ -121,6 +138,20 @@ func runHelper() {
 	blocker := lockdown.NewKeyboardBlocker()
 	defer blocker.Release()
 
+	var locked atomic.Bool
+	var uiPID atomic.Uint32
+
+	// 500ms focus guard while locked
+	go func() {
+		ticker := time.NewTicker(500 * time.Millisecond)
+		defer ticker.Stop()
+		for range ticker.C {
+			if locked.Load() {
+				lockdown.AssertForegroundUI(uiPID.Load())
+			}
+		}
+	}()
+
 	wsURL := fmt.Sprintf("ws://127.0.0.1:%s/ipc/helper/ws?token=%s", port, token)
 	selfPID := uint32(os.Getpid())
 
@@ -138,8 +169,12 @@ func runHelper() {
 			}
 			switch dir.Type {
 			case "LOCK_ENGAGE":
+				uiPID.Store(uint32(dir.UIPID))
+				locked.Store(true)
 				blocker.Engage()
+				lockdown.AssertForegroundUI(uint32(dir.UIPID))
 			case "LOCK_RELEASE":
+				locked.Store(false)
 				blocker.Release()
 			case "RUN_SAFE_CLEANUP":
 				go cleanup.RunSafeCleanup(selfPID, uint32(dir.UIPID))

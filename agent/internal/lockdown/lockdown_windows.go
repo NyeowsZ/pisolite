@@ -39,6 +39,12 @@ var (
 	procPostThreadMessageW  = user32.NewProc("PostThreadMessageW")
 	procGetForegroundWindow = user32.NewProc("GetForegroundWindow")
 	procGetWindowThreadPID  = user32.NewProc("GetWindowThreadProcessId")
+	procEnumWindows         = user32.NewProc("EnumWindows")
+	procIsWindowVisible     = user32.NewProc("IsWindowVisible")
+	procSetWindowPos        = user32.NewProc("SetWindowPos")
+	procSetForegroundWindow = user32.NewProc("SetForegroundWindow")
+	procBringWindowToTop    = user32.NewProc("BringWindowToTop")
+	procAttachThreadInput   = user32.NewProc("AttachThreadInput")
 	kernel32DLL             = syscall.NewLazyDLL("kernel32.dll")
 	procGetCurrentThreadID  = kernel32DLL.NewProc("GetCurrentThreadId")
 )
@@ -174,6 +180,55 @@ func ForegroundPID() uint32 {
 	var pid uint32
 	procGetWindowThreadPID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
 	return pid
+}
+
+// AssertForegroundUI ensures a visible window owned by uiPID stays topmost and focused while locked.
+func AssertForegroundUI(uiPID uint32) {
+	if uiPID == 0 || ForegroundPID() == uiPID {
+		return
+	}
+	var targetHWND uintptr
+	cb := syscall.NewCallback(func(hwnd uintptr, lParam uintptr) uintptr {
+		vis, _, _ := procIsWindowVisible.Call(hwnd)
+		if vis == 0 {
+			return 1
+		}
+		var pid uint32
+		procGetWindowThreadPID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+		if pid == uiPID {
+			targetHWND = hwnd
+			return 0
+		}
+		return 1
+	})
+	procEnumWindows.Call(cb, 0)
+	if targetHWND == 0 {
+		return
+	}
+
+	fgHWND, _, _ := procGetForegroundWindow.Call()
+	curTID, _, _ := procGetCurrentThreadID.Call()
+	var fgTID uintptr
+	if fgHWND != 0 {
+		fgTID, _, _ = procGetWindowThreadPID.Call(fgHWND, 0)
+		if fgTID != 0 && fgTID != curTID {
+			procAttachThreadInput.Call(curTID, fgTID, 1)
+		}
+	}
+
+	const (
+		hwndTopmost = ^uintptr(0) // -1
+		swpNoMove   = 0x0002
+		swpNoSize   = 0x0001
+		swpShow     = 0x0040
+	)
+	procSetWindowPos.Call(targetHWND, hwndTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize|swpShow)
+	procBringWindowToTop.Call(targetHWND)
+	procSetForegroundWindow.Call(targetHWND)
+
+	if fgTID != 0 && fgTID != curTID {
+		procAttachThreadInput.Call(curTID, fgTID, 0)
+	}
 }
 
 // SetCADPolicies toggles the 5 Windows Ctrl+Alt+Del escape policies for activeUserSID.
