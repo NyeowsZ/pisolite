@@ -1,6 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  ArrowPathIcon,
+  ArrowRightOnRectangleIcon,
+  ChartBarIcon,
+  Cog6ToothIcon,
+  ComputerDesktopIcon,
+  LockClosedIcon,
+  MoonIcon,
+  PauseIcon,
+  PlayIcon,
+  PowerIcon,
+  SunIcon,
+  UsersIcon,
+  WrenchScrewdriverIcon,
+} from "@heroicons/react/24/outline";
 import type {
   CustomerAccountDto,
   PcDto,
@@ -216,14 +231,26 @@ export function DevControllerClient() {
       <main className="flex min-h-screen items-center justify-center bg-background p-6">
         <div className="w-full max-w-sm rounded-card border border-border bg-surface p-6 shadow-sm">
           <div className="flex items-center justify-between">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">
-              PisoLite Controller
-            </h1>
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/logo.png"
+                alt="PisoLite"
+                className="h-9 w-9 rounded-lg border border-border object-cover"
+              />
+              <h1 className="text-xl font-semibold tracking-tight text-foreground">
+                PisoLite
+              </h1>
+            </div>
             <button
               type="button"
               onClick={toggleTheme}
-              className="rounded-input border border-border bg-muted px-3 py-1.5 text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center gap-1.5 rounded-input border border-border bg-muted px-3 py-1.5 text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
+              {darkMode ? (
+                <SunIcon className="h-4 w-4" />
+              ) : (
+                <MoonIcon className="h-4 w-4" />
+              )}
               {darkMode ? "Light" : "Dark"}
             </button>
           </div>
@@ -280,34 +307,48 @@ export function DevControllerClient() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight">
-              {shop?.name ?? "PisoLite"}
-            </h1>
-            <p className="font-mono text-xs tabular-nums text-muted-foreground">
-              Active Slots: {slotInfo.active} / {slotInfo.max}
-            </p>
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo.png"
+              alt="PisoLite"
+              className="h-9 w-9 rounded-lg border border-border object-cover"
+            />
+            <div>
+              <h1 className="text-lg font-semibold tracking-tight">
+                {shop?.name ?? "PisoLite"}
+              </h1>
+              <p className="font-mono text-xs tabular-nums text-muted-foreground">
+                Active Slots: {slotInfo.active} / {slotInfo.max}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => void refreshAll(token)}
-              className="rounded-input border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center gap-1.5 rounded-input border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
             >
+              <ArrowPathIcon className="h-3.5 w-3.5" />
               Refresh
             </button>
             <button
               type="button"
               onClick={toggleTheme}
-              className="rounded-input border border-border bg-muted px-3 py-1.5 text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center gap-1.5 rounded-input border border-border bg-muted px-3 py-1.5 text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
+              {darkMode ? (
+                <SunIcon className="h-3.5 w-3.5" />
+              ) : (
+                <MoonIcon className="h-3.5 w-3.5" />
+              )}
               {darkMode ? "Light" : "Dark"}
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="rounded-input border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center gap-1.5 rounded-input border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
+              <ArrowRightOnRectangleIcon className="h-3.5 w-3.5" />
               Sign Out
             </button>
           </div>
@@ -316,22 +357,23 @@ export function DevControllerClient() {
         <nav className="mx-auto flex max-w-6xl gap-2 px-4 pb-3">
           {(
             [
-              ["pcs", "PCs"],
-              ["accounts", "Accounts"],
-              ["reports", "Sales & Usage"],
-              ["settings", "Settings"],
+              ["pcs", "PCs", ComputerDesktopIcon],
+              ["accounts", "Accounts", UsersIcon],
+              ["reports", "Sales & Usage", ChartBarIcon],
+              ["settings", "Settings", Cog6ToothIcon],
             ] as const
-          ).map(([id, label]) => (
+          ).map(([id, label, Icon]) => (
             <button
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`rounded-input px-3.5 py-2 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`inline-flex items-center gap-1.5 rounded-input px-3.5 py-2 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-ring ${
                 activeTab === id
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted text-muted-foreground hover:text-foreground"
               }`}
             >
+              <Icon className="h-4 w-4" />
               {label}
             </button>
           ))}
@@ -438,8 +480,13 @@ export function DevControllerClient() {
                               },
                             )
                           }
-                          className="rounded-input border border-border bg-muted px-2.5 py-1.5 text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex items-center gap-1 rounded-input border border-border bg-muted px-2.5 py-1.5 text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                         >
+                          {pc.active_session.status === "paused" ? (
+                            <PlayIcon className="h-3.5 w-3.5" />
+                          ) : (
+                            <PauseIcon className="h-3.5 w-3.5" />
+                          )}
                           {pc.active_session.status === "paused" ? "Resume" : "Pause"}
                         </button>
                       )}
@@ -454,8 +501,9 @@ export function DevControllerClient() {
                             });
                           })
                         }
-                        className="rounded-input border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs font-medium text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex items-center gap-1 rounded-input border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs font-medium text-destructive focus-visible:ring-2 focus-visible:ring-ring"
                       >
+                        <LockClosedIcon className="h-3.5 w-3.5" />
                         Kick / Lock
                       </button>
                       <button
@@ -474,8 +522,9 @@ export function DevControllerClient() {
                             },
                           )
                         }
-                        className="rounded-input border border-info/30 bg-info/10 px-2.5 py-1.5 text-xs font-medium text-info focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex items-center gap-1 rounded-input border border-info/30 bg-info/10 px-2.5 py-1.5 text-xs font-medium text-info focus-visible:ring-2 focus-visible:ring-ring"
                       >
+                        <WrenchScrewdriverIcon className="h-3.5 w-3.5" />
                         {pc.is_maintenance ? "Exit Maint" : "Maintenance"}
                       </button>
                       <button
@@ -489,8 +538,9 @@ export function DevControllerClient() {
                             });
                           })
                         }
-                        className="rounded-input border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex items-center gap-1 rounded-input border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
+                        <PowerIcon className="h-3.5 w-3.5" />
                         Restart
                       </button>
                     </div>
