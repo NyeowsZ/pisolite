@@ -49,6 +49,9 @@ export async function POST(request: NextRequest) {
     if (pc.lastLocalState !== body.local_state || settledCount > 0 || leaseExpired) {
       publishOwnerSignal(shopId, { event: "pc_updated", pc_id: pcId });
     }
+    if (settledCount > 0) {
+      publishOwnerSignal(shopId, { event: "account_updated", pc_id: pcId });
+    }
 
     return jsonOk({
       ok: true,

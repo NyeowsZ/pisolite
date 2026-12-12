@@ -126,6 +126,11 @@ export async function POST(request: NextRequest) {
       publishOwnerSignal(shopId, { event: "pc_updated", pc_id: oldPcId });
     }
     publishOwnerSignal(shopId, { event: "pc_updated", pc_id: pcId });
+    publishOwnerSignal(shopId, {
+      event: "account_updated",
+      account_id: account.id,
+      pc_id: pcId,
+    });
 
     return jsonOk({ session });
   } catch (err) {

@@ -11,7 +11,7 @@
     "db:migrate": "node --import tsx db/migrate.ts",
     "db:reset": "node --import tsx db/reset.ts",
     "db:seed": "node --import tsx db/seed.ts",
-    "test:unit": "node --import tsx --test lib/db-errors.test.ts lib/crypto-jwt.test.ts lib/api-client.test.ts",
+    "test:unit": "node --import tsx --test lib/db-errors.test.ts lib/crypto-jwt.test.ts lib/api-client.test.ts lib/offline-store.test.ts lib/realtime-client.test.ts",
     "test:db": "node --import tsx --test --test-concurrency=1 scripts/test-db-schema.ts scripts/test-lib-engines.ts",
     "test:api": "node --import tsx --test scripts/test-api-lifecycle.ts",
     "mock-pc": "node --import tsx scripts/mock-pc.ts"

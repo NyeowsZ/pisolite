@@ -1,841 +1,1018 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  ArrowLeftIcon,
   ArrowPathIcon,
   ArrowRightOnRectangleIcon,
   ChartBarIcon,
   Cog6ToothIcon,
   ComputerDesktopIcon,
-  LockClosedIcon,
+  KeyIcon,
   MoonIcon,
-  PauseIcon,
-  PlayIcon,
-  PowerIcon,
+  PlusIcon,
+  SignalIcon,
   SunIcon,
   UsersIcon,
-  WrenchScrewdriverIcon,
 } from "@heroicons/react/24/outline";
-import type {
-  CustomerAccountDto,
-  PcDto,
-  PcStatus,
-  SalesEntryDto,
-  ShopDto,
-  UsageEntryDto,
-} from "@pisolite/shared";
+import type { OwnerRealtimeEventType, PcDto } from "@pisolite/shared";
 import {
-  ApiClientError,
-  formatDuration,
   formatPesos,
-  ownerFetch,
+  getManilaDateRange,
+  isJwtExpired,
+  ownerApi,
+  type OwnerLinkPcResponse,
+  type OwnerRequestContext,
 } from "@/lib/api-client";
+import {
+  buildSyncPayload,
+  clearSyncedOfflineGrants,
+  enqueueOfflineGrant,
+  getSecretsLastSyncedAt,
+  loadCachedPcSecrets,
+  loadOfflineGrantQueue,
+  markOfflineGrantsSynced,
+  removeCachedPcSecret,
+  removeQueuedOfflineGrant,
+  replaceCachedPcSecrets,
+  updateCachedPcLabel,
+  upsertCachedPcSecret,
+  type CachedPcSecret,
+  type QueuedOfflineGrant,
+} from "@/lib/offline-store";
+import {
+  detectBoundaryRefetches,
+  mapRealtimeEventsToDomains,
+  MutationSafetyFallback,
+  OwnerRealtimeController,
+  type OwnerQueryDomain,
+  type RealtimeStatusSnapshot,
+} from "@/lib/realtime-client";
+import { AccountsView } from "./components/accounts-view";
+import { LinkPcModal } from "./components/link-pc-modal";
+import { LoginView } from "./components/login-view";
+import { OfflineToolsView } from "./components/offline-tools-view";
+import { PcControlDrawer } from "./components/pc-control-drawer";
+import { PcsView } from "./components/pcs-view";
+import { ReportsView, type ReportDateSelection } from "./components/reports-view";
+import { SettingsView } from "./components/settings-view";
+import {
+  BadgePill,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  Spinner,
+  ToastStack,
+  type ToastItem,
+} from "./components/ui";
 
 const TOKEN_STORAGE_KEY = "pisolite_owner_token";
 const THEME_STORAGE_KEY = "pisolite_theme";
 
-type TabId = "pcs" | "accounts" | "reports" | "settings";
+type NavTab = "pcs" | "accounts" | "reports" | "offline" | "settings";
 
-function statusPillClasses(status: PcStatus): string {
-  switch (status) {
-    case "in_use":
-      return "bg-success/15 text-success";
-    case "paused":
-    case "offline_unlocked":
-      return "bg-warning/15 text-warning";
-    case "maintenance":
-      return "bg-info/15 text-info";
-    case "offline":
-      return "bg-destructive/15 text-destructive";
-    case "locked":
-    default:
-      return "bg-muted text-muted-foreground";
+function resolveDateRange(selection: ReportDateSelection): {
+  from: string;
+  to: string;
+} {
+  if (selection.kind === "preset") {
+    return getManilaDateRange(selection.preset);
   }
+  // Treat YYYY-MM-DD bounds as Asia/Manila (UTC+8)
+  const fromIso = new Date(`${selection.fromDate}T00:00:00+08:00`).toISOString();
+  const toIso = new Date(`${selection.toDate}T23:59:59.999+08:00`).toISOString();
+  return { from: fromIso, to: toIso };
 }
 
-function statusLabel(status: PcStatus): string {
-  switch (status) {
-    case "in_use":
-      return "In Use";
-    case "paused":
-      return "Paused";
-    case "offline_unlocked":
-      return "Offline Unlocked";
-    case "maintenance":
-      return "Maintenance";
-    case "offline":
-      return "Offline";
-    case "locked":
-    default:
-      return "Locked";
-  }
-}
+function AdminConsoleInner() {
+  const queryClient = useQueryClient();
 
-export function DevControllerClient() {
+  const [booted, setBooted] = useState(false);
   const [token, setToken] = useState<string | null>(null);
+  const [offlineBypassMode, setOfflineBypassMode] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabId>("pcs");
-  const [notice, setNotice] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [activeTab, setActiveTab] = useState<NavTab>("pcs");
 
-  // Login form
-  const [username, setUsername] = useState("owner");
-  const [password, setPassword] = useState("");
+  // Modals & Drawers
+  const [selectedPcId, setSelectedPcId] = useState<string | null>(null);
+  const [linkModalOpen, setLinkModalOpen] = useState(false);
+  const [offlineInitialPcId, setOfflineInitialPcId] = useState<string | null>(
+    null,
+  );
 
-  // Dashboard state
-  const [shop, setShop] = useState<ShopDto | null>(null);
-  const [pcs, setPcs] = useState<PcDto[]>([]);
-  const [slotInfo, setSlotInfo] = useState({ active: 0, max: 1 });
-  const [accounts, setAccounts] = useState<CustomerAccountDto[]>([]);
-  const [sales, setSales] = useState<{ total: number; entries: SalesEntryDto[] }>({
-    total: 0,
-    entries: [],
+  // Report Filters
+  const [reportDateSelection, setReportDateSelection] =
+    useState<ReportDateSelection>({ kind: "preset", preset: "today" });
+  const [usagePcId, setUsagePcId] = useState("");
+
+  // Offline Local Cache State
+  const [cachedSecrets, setCachedSecrets] = useState<CachedPcSecret[]>([]);
+  const [secretsSyncedAt, setSecretsSyncedAt] = useState<string | null>(null);
+  const [grantQueue, setGrantQueue] = useState<QueuedOfflineGrant[]>([]);
+  const [syncingSecrets, setSyncingSecrets] = useState(false);
+  const [syncingGrants, setSyncingGrants] = useState(false);
+
+  // Live Realtime Broadcast Status
+  const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatusSnapshot>({
+    mode: "idle",
+    channel: null,
+    expiresAt: null,
+    reason: null,
   });
-  const [usage, setUsage] = useState<{ total: number; entries: UsageEntryDto[] }>({
-    total: 0,
-    entries: [],
-  });
 
-  // Link PC form
-  const [pairCode, setPairCode] = useState("");
-  const [pcLabel, setPcLabel] = useState("");
-  const [keypadNum, setKeypadNum] = useState("");
+  // Live 1s Clock Tick for smooth countdowns
+  const [clockMs, setClockMs] = useState(() => Date.now());
 
-  // Create Account form
-  const [newAcctUser, setNewAcctUser] = useState("");
-  const [newAcctPin, setNewAcctPin] = useState("");
-  const [newAcctMinutes, setNewAcctMinutes] = useState("60");
-  const [newAcctPesos, setNewAcctPesos] = useState("20");
+  // Toasts & Realtime refs
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const logoutGuardRef = useRef(false);
+  const safetyFallbackRef = useRef(new MutationSafetyFallback());
+  const boundaryCooldownsRef = useRef(new Map<string, number>());
+  const isRealtimeConnectedRef = useRef(false);
 
-  // Shop Settings form
-  const [shopNameInput, setShopNameInput] = useState("");
-  const [recoveryPassInput, setRecoveryPassInput] = useState("");
+  const notify = useCallback(
+    (tone: ToastItem["tone"], title: string, detail?: string) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, tone, title, detail }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4500);
+    },
+    [],
+  );
 
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Cold boot hydration
   useEffect(() => {
     const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
-    if (savedToken) setToken(savedToken);
-
-    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-    if (savedTheme === "dark") {
-      setDarkMode(true);
-      document.documentElement.classList.add("dark");
+    if (savedToken && !isJwtExpired(savedToken)) {
+      setToken(savedToken);
+    } else if (savedToken) {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
     }
+
+    setDarkMode(document.documentElement.classList.contains("dark"));
+    setCachedSecrets(loadCachedPcSecrets());
+    setSecretsSyncedAt(getSecretsLastSyncedAt());
+    setGrantQueue(loadOfflineGrantQueue());
+    setBooted(true);
   }, []);
 
-  const toggleTheme = () => {
-    const next = !darkMode;
-    setDarkMode(next);
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem(THEME_STORAGE_KEY, next ? "dark" : "light");
-  };
+  // Live 1-second timer tick
+  useEffect(() => {
+    const id = setInterval(() => {
+      setClockMs(Date.now());
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      localStorage.setItem(THEME_STORAGE_KEY, next ? "dark" : "light");
+      localStorage.setItem("theme", next ? "dark" : "light");
+      return next;
+    });
+  }, []);
 
   const handleLogout = useCallback(() => {
+    if (logoutGuardRef.current) return;
+    logoutGuardRef.current = true;
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     setToken(null);
-  }, []);
+    setSelectedPcId(null);
+    setLinkModalOpen(false);
+    safetyFallbackRef.current.clear();
+    boundaryCooldownsRef.current.clear();
+    queryClient.clear();
+    setTimeout(() => {
+      logoutGuardRef.current = false;
+    }, 500);
+  }, [queryClient]);
 
-  const refreshAll = useCallback(
-    async (authToken: string) => {
-      try {
-        const [shopRes, pcsRes, acctsRes, salesRes, usageRes] = await Promise.all([
-          ownerFetch<{ shop: ShopDto }>("/api/owner/shop", {
-            token: authToken,
-            onUnauthorized: handleLogout,
-          }),
-          ownerFetch<{
-            active_slot_count: number;
-            max_active_pcs: number;
-            pcs: PcDto[];
-          }>("/api/owner/pcs", {
-            token: authToken,
-            onUnauthorized: handleLogout,
-          }),
-          ownerFetch<{ accounts: CustomerAccountDto[] }>("/api/owner/accounts", {
-            token: authToken,
-            onUnauthorized: handleLogout,
-          }),
-          ownerFetch<{ total_pesos: number; entries: SalesEntryDto[] }>(
-            "/api/owner/sales",
-            { token: authToken, onUnauthorized: handleLogout },
-          ),
-          ownerFetch<{ total_seconds: number; entries: UsageEntryDto[] }>(
-            "/api/owner/usage",
-            { token: authToken, onUnauthorized: handleLogout },
-          ),
-        ]);
+  const requestCtx = useMemo<OwnerRequestContext>(
+    () => ({
+      token,
+      onUnauthorized: handleLogout,
+    }),
+    [token, handleLogout],
+  );
 
-        setShop(shopRes.shop);
-        setShopNameInput(shopRes.shop.name);
-        setPcs(pcsRes.pcs);
-        setSlotInfo({
-          active: pcsRes.active_slot_count,
-          max: pcsRes.max_active_pcs,
-        });
-        setAccounts(acctsRes.accounts);
-        setSales({ total: salesRes.total_pesos, entries: salesRes.entries });
-        setUsage({ total: usageRes.total_seconds, entries: usageRes.entries });
-      } catch (err) {
-        if (err instanceof ApiClientError) {
-          setErrorMsg(`${err.code}: ${err.message}`);
-        }
+  const isRealtimeConnected = realtimeStatus.mode === "connected";
+  useEffect(() => {
+    isRealtimeConnectedRef.current = isRealtimeConnected;
+  }, [isRealtimeConnected]);
+
+  // --- Queries (Initial HTTPS Fetch; zero idle polling while WS connected) ---
+
+  const shopQuery = useQuery({
+    queryKey: ["owner", "shop"],
+    queryFn: () => ownerApi.getShop(requestCtx),
+    enabled: Boolean(token),
+    staleTime: 30_000,
+    refetchInterval: isRealtimeConnected ? false : 30_000,
+  });
+
+  const pcsQuery = useQuery({
+    queryKey: ["owner", "pcs"],
+    queryFn: () => ownerApi.getPcs(requestCtx),
+    enabled: Boolean(token),
+    refetchInterval: isRealtimeConnected ? false : 10_000,
+  });
+
+  const accountsQuery = useQuery({
+    queryKey: ["owner", "accounts"],
+    queryFn: () => ownerApi.getAccounts(requestCtx),
+    enabled: Boolean(token),
+    refetchInterval: isRealtimeConnected ? false : 15_000,
+  });
+
+  // Always keep today's Manila summary fresh for header / KPI strip
+  const todaySalesQuery = useQuery({
+    queryKey: ["owner", "sales", "today"],
+    queryFn: () => ownerApi.getSales(undefined, requestCtx),
+    enabled: Boolean(token),
+    refetchInterval: isRealtimeConnected ? false : 20_000,
+  });
+
+  const todayUsageQuery = useQuery({
+    queryKey: ["owner", "usage", "today"],
+    queryFn: () => ownerApi.getUsage(undefined, requestCtx),
+    enabled: Boolean(token),
+    refetchInterval: isRealtimeConnected ? false : 30_000,
+  });
+
+  // Detailed Reports Query (only active when Reports tab is open or custom filters set)
+  const reportRange = useMemo(
+    () => resolveDateRange(reportDateSelection),
+    [reportDateSelection],
+  );
+
+  const reportSalesQuery = useQuery({
+    queryKey: ["owner", "sales", "report", reportDateSelection],
+    queryFn: () => ownerApi.getSales(reportRange, requestCtx),
+    enabled: Boolean(token) && activeTab === "reports",
+  });
+
+  const reportUsageQuery = useQuery({
+    queryKey: ["owner", "usage", "report", reportDateSelection, usagePcId],
+    queryFn: () =>
+      ownerApi.getUsage(
+        { ...reportRange, ...(usagePcId ? { pc_id: usagePcId } : {}) },
+        requestCtx,
+      ),
+    enabled: Boolean(token) && activeTab === "reports",
+  });
+
+  // --- Realtime Broadcast Subscription (Strict Fetch -> then PubSub) ---
+
+  const invalidateDomain = useCallback(
+    (domain: OwnerQueryDomain) => {
+      void queryClient.invalidateQueries({ queryKey: ["owner", domain] });
+    },
+    [queryClient],
+  );
+
+  const handleMutationCommitted = useCallback(
+    async (domains: OwnerQueryDomain[]) => {
+      if (isRealtimeConnectedRef.current) {
+        // PubSub-driven: rely on the server WS broadcast to trigger the HTTPS refetch.
+        // Only arm a 2s safety fallback timer in case a WS signal is lost.
+        safetyFallbackRef.current.arm(domains, invalidateDomain, 2000);
+        return;
+      }
+      // Fallback when WS is disconnected or disabled (503)
+      await Promise.all(
+        domains.map((domain) =>
+          queryClient.invalidateQueries({ queryKey: ["owner", domain] }),
+        ),
+      );
+    },
+    [invalidateDomain, queryClient],
+  );
+
+  const handleRealtimeEvents = useCallback(
+    (events: OwnerRealtimeEventType[]) => {
+      safetyFallbackRef.current.acknowledgeEvents(events);
+      const domains = mapRealtimeEventsToDomains(events);
+      for (const domain of domains) {
+        invalidateDomain(domain);
       }
     },
-    [handleLogout],
+    [invalidateDomain],
+  );
+
+  const handleRealtimeReconnected = useCallback(() => {
+    safetyFallbackRef.current.clear();
+    void queryClient.invalidateQueries({ queryKey: ["owner"] });
+  }, [queryClient]);
+
+  // Wait for initial HTTPS fetch to complete before subscribing to WebSocket PubSub
+  const initialBootstrapFetched =
+    Boolean(token) && (shopQuery.isFetched || pcsQuery.isFetched);
+
+  useEffect(() => {
+    if (!token || !initialBootstrapFetched) {
+      if (!token) {
+        setRealtimeStatus({
+          mode: "idle",
+          channel: null,
+          expiresAt: null,
+          reason: null,
+        });
+      }
+      return;
+    }
+
+    const controller = new OwnerRealtimeController({
+      onEvents: handleRealtimeEvents,
+      onReconnected: handleRealtimeReconnected,
+      onStatusChange: setRealtimeStatus,
+      onUnauthorized: handleLogout,
+    });
+    controller.start(token);
+
+    const fallback = safetyFallbackRef.current;
+    return () => {
+      controller.stop();
+      fallback.clear();
+    };
+  }, [
+    token,
+    initialBootstrapFetched,
+    handleRealtimeEvents,
+    handleRealtimeReconnected,
+    handleLogout,
+  ]);
+
+  // --- Offline Secrets Sync ---
+
+  const syncOfflineSecrets = useCallback(
+    async (silent = false) => {
+      if (!token) return;
+      setSyncingSecrets(true);
+      try {
+        const res = await ownerApi.getOfflineSecrets(requestCtx);
+        const nowIso = new Date().toISOString();
+        const updated = replaceCachedPcSecrets(res.pcs, nowIso);
+        setCachedSecrets(updated);
+        setSecretsSyncedAt(nowIso);
+        if (!silent) {
+          notify(
+            "success",
+            `Synced ${updated.length} PC offline secret${updated.length === 1 ? "" : "s"}`,
+          );
+        }
+      } catch (err) {
+        if (!silent) {
+          notify(
+            "error",
+            err instanceof Error ? err.message : "Failed to sync offline secrets",
+          );
+        }
+      } finally {
+        setSyncingSecrets(false);
+      }
+    },
+    [token, requestCtx, notify],
   );
 
   useEffect(() => {
     if (!token) return;
-    void refreshAll(token);
-    const interval = setInterval(() => {
-      void refreshAll(token);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [token, refreshAll]);
+    void syncOfflineSecrets(true);
+  }, [token, syncOfflineSecrets]);
 
-  const runAction = async (label: string, fn: () => Promise<void>) => {
-    setBusy(true);
-    setErrorMsg(null);
-    setNotice(null);
-    try {
-      await fn();
-      setNotice(label);
-      if (token) await refreshAll(token);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Action failed");
-    } finally {
-      setBusy(false);
+  // --- Offline Grants Queue & Sync ---
+
+  const handleLogOfflineGrant = useCallback(
+    (input: {
+      pc_id: string;
+      pc_label: string;
+      amount_pesos: number;
+      minutes_granted: number;
+    }) => {
+      setGrantQueue(enqueueOfflineGrant(input));
+    },
+    [],
+  );
+
+  const handleRemoveGrant = useCallback((idempotencyKey: string) => {
+    setGrantQueue(removeQueuedOfflineGrant(idempotencyKey));
+  }, []);
+
+  const handleClearSyncedGrants = useCallback(() => {
+    setGrantQueue(clearSyncedOfflineGrants());
+  }, []);
+
+  const handleSyncOfflineGrantsNow = useCallback(async () => {
+    if (!token) return;
+    const payload = buildSyncPayload(grantQueue);
+    if (payload.length === 0) {
+      notify("info", "No pending offline grants to sync");
+      return;
     }
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setErrorMsg(null);
+    setSyncingGrants(true);
     try {
-      const res = await ownerFetch<{ token: string }>("/api/owner/login", {
-        body: { username, password },
+      const res = await ownerApi.syncOfflineGrants(payload, requestCtx);
+      const updated = markOfflineGrantsSynced(
+        payload.map((g) => g.idempotency_key),
+      );
+      setGrantQueue(updated);
+      notify(
+        "success",
+        `Synced ${res.synced_count} offline grant${res.synced_count === 1 ? "" : "s"}`,
+        res.skipped_count > 0
+          ? `${res.skipped_count} duplicate${res.skipped_count === 1 ? "" : "s"} skipped safely`
+          : "Sales ledger updated.",
+      );
+      await handleMutationCommitted(["sales"]);
+    } catch (err) {
+      notify(
+        "error",
+        err instanceof Error ? err.message : "Failed to sync offline grants",
+      );
+    } finally {
+      setSyncingGrants(false);
+    }
+  }, [token, grantQueue, requestCtx, notify, handleMutationCommitted]);
+
+  // --- Helpers ---
+
+  const refreshAll = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ["owner"] });
+  }, [queryClient]);
+
+  const pcs = pcsQuery.data?.pcs ?? [];
+  const slotInfo = {
+    active: pcsQuery.data?.active_slot_count ?? 0,
+    max: pcsQuery.data?.max_active_pcs ?? shopQuery.data?.shop.max_active_pcs ?? 1,
+  };
+  const shop = shopQuery.data?.shop ?? null;
+  const accounts = accountsQuery.data?.accounts ?? [];
+  const pendingOfflineGrantsCount = useMemo(
+    () => grantQueue.filter((g) => !g.synced).length,
+    [grantQueue],
+  );
+
+  const getLiveRemaining = useCallback(
+    (pc: PcDto): number => {
+      if (!pc.active_session) return 0;
+      if (pc.active_session.status !== "active") {
+        return pc.active_session.remaining_seconds;
+      }
+      const fetchedAt = pcsQuery.dataUpdatedAt || clockMs;
+      const elapsedSec = Math.max(0, Math.floor((clockMs - fetchedAt) / 1000));
+      return Math.max(0, pc.active_session.remaining_seconds - elapsedSec);
+    },
+    [pcsQuery.dataUpdatedAt, clockMs],
+  );
+
+  const selectedPc = useMemo(
+    () => pcs.find((p) => p.id === selectedPcId) ?? null,
+    [pcs, selectedPcId],
+  );
+
+  // Silent disconnect (>95s stale heartbeat) & timer expiry (00:00:00) boundary watcher
+  useEffect(() => {
+    if (!token || !isRealtimeConnected || pcs.length === 0) return;
+    const { staleHeartbeatPcIds, expiredSessionPcIds } =
+      detectBoundaryRefetches({
+        pcs,
+        getLiveRemaining,
+        nowMs: clockMs,
+        cooldowns: boundaryCooldownsRef.current,
       });
-      localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
-      setToken(res.token);
-      setPassword("");
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Login failed");
-    } finally {
-      setBusy(false);
-    }
-  };
 
-  if (!token) {
+    if (staleHeartbeatPcIds.length > 0 || expiredSessionPcIds.length > 0) {
+      invalidateDomain("pcs");
+    }
+    if (expiredSessionPcIds.length > 0) {
+      invalidateDomain("usage");
+      invalidateDomain("accounts");
+    }
+  }, [token, isRealtimeConnected, pcs, getLiveRemaining, clockMs, invalidateDomain]);
+
+  const handlePcLinked = useCallback(
+    (res: OwnerLinkPcResponse) => {
+      setCachedSecrets(
+        upsertCachedPcSecret({
+          pc_id: res.pc.id,
+          label: res.pc.label,
+          offline_otp_secret: res.offline_otp_secret,
+        }),
+      );
+      void handleMutationCommitted(["pcs"]);
+    },
+    [handleMutationCommitted],
+  );
+
+  const handlePcRenamed = useCallback((pcId: string, label: string) => {
+    setCachedSecrets(updateCachedPcLabel(pcId, label));
+  }, []);
+
+  const handlePcUnlinked = useCallback((pcId: string) => {
+    setCachedSecrets(removeCachedPcSecret(pcId));
+  }, []);
+
+  if (!booted) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background p-6">
-        <div className="w-full max-w-sm rounded-card border border-border bg-surface p-6 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <img
-                src="/logo.png"
-                alt="PisoLite"
-                className="h-9 w-9 shrink-0 rounded-xl shadow-sm"
-              />
-              <h1 className="text-xl font-semibold tracking-tight text-foreground">
-                PisoLite
-              </h1>
+      <main className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
+        <Spinner className="h-6 w-6" />
+      </main>
+    );
+  }
+
+  // Unauthenticated Offline Bypass Mode
+  if (!token && offlineBypassMode) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <header className="sticky top-0 z-30 border-b border-border bg-surface-elevated/90 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setOfflineBypassMode(false)}
+                className={BTN_SECONDARY}
+              >
+                <ArrowLeftIcon className="h-4 w-4" />
+                Back to Sign In
+              </button>
+              <div>
+                <h1 className="text-base font-semibold tracking-tight text-foreground">
+                  Offline Mode
+                </h1>
+                <p className="text-xs text-muted-foreground">
+                  Local secret cache &amp; grant queue (no internet required)
+                </p>
+              </div>
             </div>
             <button
               type="button"
               onClick={toggleTheme}
-              className="inline-flex items-center gap-1.5 rounded-input border border-border bg-muted px-3 py-1.5 text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className={BTN_SECONDARY}
+              aria-label="Toggle color theme"
             >
               {darkMode ? (
                 <SunIcon className="h-4 w-4" />
               ) : (
                 <MoonIcon className="h-4 w-4" />
               )}
-              {darkMode ? "Light" : "Dark"}
+              <span className="text-xs">{darkMode ? "Light" : "Dark"}</span>
             </button>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Sign in with your MVP owner credentials.
-          </p>
+        </header>
 
-          <form onSubmit={handleLogin} className="mt-5 space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground">
-                Username
-              </label>
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-                className="mt-1 w-full rounded-input border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground">
-                Password
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="mt-1 w-full rounded-input border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            </div>
+        <main className="mx-auto max-w-6xl p-4 sm:p-6">
+          <OfflineToolsView
+            isAuthenticated={false}
+            cachedSecrets={cachedSecrets}
+            secretsSyncedAt={secretsSyncedAt}
+            ratePresets={[]}
+            grantQueue={grantQueue}
+            syncingSecrets={false}
+            syncingGrants={false}
+            onLogOfflineGrant={handleLogOfflineGrant}
+            onRemoveGrant={handleRemoveGrant}
+            onClearSyncedGrants={handleClearSyncedGrants}
+            onNotify={notify}
+          />
+        </main>
 
-            {errorMsg && (
-              <p className="rounded-input bg-destructive/15 px-3 py-2 text-xs font-medium text-destructive">
-                {errorMsg}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="min-h-[44px] w-full rounded-input bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition active:scale-[0.98] hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              {busy ? "Signing in..." : "Sign In"}
-            </button>
-          </form>
-        </div>
-      </main>
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </div>
     );
   }
 
+  // Unauthenticated Sign-In Screen
+  if (!token) {
+    return (
+      <>
+        <LoginView
+          darkMode={darkMode}
+          onToggleTheme={toggleTheme}
+          cachedSecretsCount={cachedSecrets.length}
+          pendingGrantsCount={pendingOfflineGrantsCount}
+          onAuthenticated={(newToken) => {
+            localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
+            setToken(newToken);
+            setOfflineBypassMode(false);
+          }}
+          onOpenOfflineMode={() => setOfflineBypassMode(true)}
+        />
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
+
+  const navItems: Array<{
+    id: NavTab;
+    label: string;
+    icon: typeof ComputerDesktopIcon;
+    badge?: string | number;
+  }> = [
+    { id: "pcs", label: "Live PCs", icon: ComputerDesktopIcon, badge: pcs.length },
+    {
+      id: "accounts",
+      label: "Accounts",
+      icon: UsersIcon,
+      badge: accounts.length,
+    },
+    { id: "reports", label: "Sales & Usage", icon: ChartBarIcon },
+    {
+      id: "offline",
+      label: "Offline Tools",
+      icon: KeyIcon,
+      badge:
+        pendingOfflineGrantsCount > 0 ? pendingOfflineGrantsCount : undefined,
+    },
+    { id: "settings", label: "Settings", icon: Cog6ToothIcon },
+  ];
+
+  const activeNavMeta = navItems.find((n) => n.id === activeTab)!;
+  const isFetchingAny =
+    pcsQuery.isFetching ||
+    accountsQuery.isFetching ||
+    shopQuery.isFetching ||
+    todaySalesQuery.isFetching;
+
+  const slotPct =
+    slotInfo.max > 0
+      ? Math.min(100, Math.round((slotInfo.active / slotInfo.max) * 100))
+      : 0;
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <img
-              src="/logo.png"
-              alt="PisoLite"
-              className="h-9 w-9 shrink-0 rounded-xl shadow-sm"
-            />
-            <div>
-              <h1 className="text-lg font-semibold tracking-tight">
-                {shop?.name ?? "PisoLite"}
-              </h1>
-              <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                Active Slots: {slotInfo.active} / {slotInfo.max}
-              </p>
+    <div className="flex min-h-screen bg-background text-foreground">
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface lg:flex">
+        <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+          <img
+            src="/logo.png"
+            alt="PisoLite"
+            className="h-9 w-9 shrink-0 rounded-xl shadow-sm"
+          />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold tracking-tight text-foreground">
+              {shop?.name ?? "PisoLite"}
+            </p>
+            <p className="text-xs text-muted-foreground">Owner Console</p>
+          </div>
+        </div>
+
+        <nav className="flex-1 space-y-1 p-3">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`flex w-full items-center justify-between rounded-input px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {item.label}
+                </span>
+                {item.badge !== undefined && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-xs tabular-nums ${
+                      active
+                        ? "bg-primary-foreground/20 text-primary-foreground"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Sidebar Footer: Slot Meter, Sync Status, Theme & Sign Out */}
+        <div className="space-y-3 border-t border-border p-4">
+          <div className="rounded-input bg-muted/60 p-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-muted-foreground">
+                Active Slots
+              </span>
+              <span className="font-mono font-semibold tabular-nums text-foreground">
+                {slotInfo.active} / {slotInfo.max}
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-border">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  slotInfo.active >= slotInfo.max ? "bg-warning" : "bg-primary"
+                }`}
+                style={{ width: `${slotPct}%` }}
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1">
+                <SignalIcon className="h-3.5 w-3.5" />
+                {isRealtimeConnected ? "Live WebSocket" : "Polling (10s)"}
+              </span>
+              <span className="uppercase">{shop?.plan_tier ?? "free"}</span>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void refreshAll(token)}
-              className="inline-flex items-center gap-1.5 rounded-input border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ArrowPathIcon className="h-3.5 w-3.5" />
-              Refresh
-            </button>
+
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={toggleTheme}
-              className="inline-flex items-center gap-1.5 rounded-input border border-border bg-muted px-3 py-1.5 text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className={BTN_SECONDARY}
             >
               {darkMode ? (
-                <SunIcon className="h-3.5 w-3.5" />
+                <SunIcon className="h-4 w-4" />
               ) : (
-                <MoonIcon className="h-3.5 w-3.5" />
+                <MoonIcon className="h-4 w-4" />
               )}
-              {darkMode ? "Light" : "Dark"}
+              <span className="text-xs">{darkMode ? "Light" : "Dark"}</span>
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-input border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className={BTN_SECONDARY}
             >
-              <ArrowRightOnRectangleIcon className="h-3.5 w-3.5" />
-              Sign Out
+              <ArrowRightOnRectangleIcon className="h-4 w-4" />
+              <span className="text-xs">Sign Out</span>
             </button>
           </div>
         </div>
+      </aside>
 
-        <nav className="mx-auto flex max-w-6xl gap-2 px-4 pb-3">
-          {(
-            [
-              ["pcs", "PCs", ComputerDesktopIcon],
-              ["accounts", "Accounts", UsersIcon],
-              ["reports", "Sales & Usage", ChartBarIcon],
-              ["settings", "Settings", Cog6ToothIcon],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveTab(id)}
-              className={`inline-flex items-center gap-1.5 rounded-input px-3.5 py-2 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-ring ${
-                activeTab === id
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </button>
-          ))}
-        </nav>
-      </header>
-
-      <main className="mx-auto max-w-6xl space-y-6 p-4">
-        {notice && (
-          <div className="rounded-input border border-success/30 bg-success/10 px-4 py-2.5 text-xs font-medium text-success">
-            {notice}
-          </div>
-        )}
-        {errorMsg && (
-          <div className="rounded-input border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive">
-            {errorMsg}
-          </div>
-        )}
-
-        {activeTab === "pcs" && (
-          <section className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {pcs.map((pc) => (
-                <div
-                  key={pc.id}
-                  className="flex flex-col justify-between rounded-card border border-border bg-surface p-4 shadow-sm"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-base font-semibold tabular-nums">
-                        {pc.label}
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusPillClasses(pc.status)}`}
-                      >
-                        {statusLabel(pc.status)}
-                      </span>
-                    </div>
-
-                    <div className="mt-3">
-                      {pc.active_session ? (
-                        <div>
-                          <p className="font-mono text-2xl font-bold tabular-nums tracking-tight">
-                            {formatDuration(pc.active_session.remaining_seconds)}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {pc.active_session.type === "member"
-                              ? `Member: ${pc.active_session.member_username ?? "Unknown"}`
-                              : "Guest Session"}
-                          </p>
-                        </div>
-                      ) : (
-                        <p className="font-mono text-2xl font-bold tabular-nums text-muted-foreground">
-                          00:00:00
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-4 space-y-2 border-t border-border-subtle pt-3">
-                    <div className="grid grid-cols-2 gap-2">
-                      {(shop?.rate_presets ?? []).slice(0, 4).map((preset) => (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void runAction(`Added ${preset.label} to ${pc.label}`, async () => {
-                              await ownerFetch(`/api/owner/pcs/${pc.id}/time`, {
-                                token,
-                                body: {
-                                  minutes: preset.minutes,
-                                  amount_pesos: preset.amount_pesos,
-                                  preset_id: preset.id,
-                                  preset_version: preset.version,
-                                  preset_label: preset.label,
-                                },
-                              });
-                            })
-                          }
-                          className="min-h-[44px] rounded-input bg-primary px-2.5 py-2 font-mono text-xs font-semibold tabular-nums text-primary-foreground transition active:scale-[0.98] hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {pc.active_session && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void runAction(
-                              pc.active_session?.status === "paused"
-                                ? `Resumed ${pc.label}`
-                                : `Paused ${pc.label}`,
-                              async () => {
-                                await ownerFetch(`/api/owner/pcs/${pc.id}/pause`, {
-                                  token,
-                                  body: {
-                                    paused: pc.active_session?.status !== "paused",
-                                  },
-                                });
-                              },
-                            )
-                          }
-                          className="inline-flex items-center gap-1 rounded-input border border-border bg-muted px-2.5 py-1.5 text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {pc.active_session.status === "paused" ? (
-                            <PlayIcon className="h-3.5 w-3.5" />
-                          ) : (
-                            <PauseIcon className="h-3.5 w-3.5" />
-                          )}
-                          {pc.active_session.status === "paused" ? "Resume" : "Pause"}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void runAction(`Kicked / Locked ${pc.label}`, async () => {
-                            await ownerFetch(`/api/owner/pcs/${pc.id}/kick`, {
-                              method: "POST",
-                              token,
-                            });
-                          })
-                        }
-                        className="inline-flex items-center gap-1 rounded-input border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs font-medium text-destructive focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <LockClosedIcon className="h-3.5 w-3.5" />
-                        Kick / Lock
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void runAction(
-                            pc.is_maintenance
-                              ? `Disabled maintenance on ${pc.label}`
-                              : `Enabled maintenance on ${pc.label}`,
-                            async () => {
-                              await ownerFetch(`/api/owner/pcs/${pc.id}/maintenance`, {
-                                token,
-                                body: { enabled: !pc.is_maintenance },
-                              });
-                            },
-                          )
-                        }
-                        className="inline-flex items-center gap-1 rounded-input border border-info/30 bg-info/10 px-2.5 py-1.5 text-xs font-medium text-info focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <WrenchScrewdriverIcon className="h-3.5 w-3.5" />
-                        {pc.is_maintenance ? "Exit Maint" : "Maintenance"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void runAction(`Queued restart for ${pc.label}`, async () => {
-                            await ownerFetch(`/api/owner/pcs/${pc.id}/command`, {
-                              token,
-                              body: { action: "restart" },
-                            });
-                          })
-                        }
-                        className="inline-flex items-center gap-1 rounded-input border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <PowerIcon className="h-3.5 w-3.5" />
-                        Restart
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 border-b border-border bg-surface-elevated/90 backdrop-blur-md">
+          <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/logo.png"
+                alt="PisoLite"
+                className="h-8 w-8 shrink-0 rounded-xl shadow-sm lg:hidden"
+              />
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
+                  {activeNavMeta.label}
+                </h1>
+                <p className="truncate text-xs text-muted-foreground lg:hidden">
+                  {shop?.name ?? "PisoLite"} • {slotInfo.active}/{slotInfo.max}{" "}
+                  Slots
+                </p>
+              </div>
             </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void runAction(`Linked ${pcLabel}`, async () => {
-                  await ownerFetch("/api/owner/pcs/link", {
-                    token,
-                    body: {
-                      pair_code: pairCode.trim().toUpperCase(),
-                      label: pcLabel.trim(),
-                      ...(keypadNum ? { keypad_number: Number(keypadNum) } : {}),
-                    },
-                  });
-                  setPairCode("");
-                  setPcLabel("");
-                  setKeypadNum("");
-                });
-              }}
-              className="rounded-card border border-border bg-surface p-4 shadow-sm"
-            >
-              <h2 className="text-sm font-semibold">Link New PC (Pair Code)</h2>
-              <div className="mt-3 grid gap-3 sm:grid-cols-4">
-                <input
-                  type="text"
-                  placeholder="Pair Code (e.g. A7K9...)"
-                  value={pairCode}
-                  onChange={(e) => setPairCode(e.target.value)}
-                  required
-                  className="rounded-input border border-border bg-background px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                <input
-                  type="text"
-                  placeholder="PC Label (e.g. PC-01)"
-                  value={pcLabel}
-                  onChange={(e) => setPcLabel(e.target.value)}
-                  required
-                  className="rounded-input border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                <input
-                  type="number"
-                  placeholder="Keypad # (optional)"
-                  value={keypadNum}
-                  onChange={(e) => setKeypadNum(e.target.value)}
-                  min={1}
-                  className="rounded-input border border-border bg-background px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="min-h-[44px] rounded-input bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition active:scale-[0.98] hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  Link PC
-                </button>
-              </div>
-            </form>
-          </section>
-        )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab("reports")}
+                className="hidden items-center gap-1.5 rounded-full bg-success/15 px-3 py-1.5 font-mono text-xs font-semibold tabular-nums text-success transition-opacity hover:opacity-85 sm:inline-flex cursor-pointer"
+                title="Today's Cash Sales (sales_ledger)"
+              >
+                {formatPesos(todaySalesQuery.data?.total_pesos ?? 0)}
+              </button>
 
-        {activeTab === "accounts" && (
-          <section className="space-y-6">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void runAction(`Created account ${newAcctUser}`, async () => {
-                  await ownerFetch("/api/owner/accounts", {
-                    token,
-                    body: {
-                      username: newAcctUser.trim(),
-                      pin: newAcctPin.trim(),
-                      initial_minutes: Number(newAcctMinutes || 0),
-                      amount_pesos: Number(newAcctPesos || 0),
-                    },
-                  });
-                  setNewAcctUser("");
-                  setNewAcctPin("");
-                });
-              }}
-              className="rounded-card border border-border bg-surface p-4 shadow-sm"
-            >
-              <h2 className="text-sm font-semibold">Create Customer Account</h2>
-              <div className="mt-3 grid gap-3 sm:grid-cols-5">
-                <input
-                  type="text"
-                  placeholder="Username"
-                  value={newAcctUser}
-                  onChange={(e) => setNewAcctUser(e.target.value)}
-                  required
-                  className="rounded-input border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                <input
-                  type="password"
-                  placeholder="PIN (4-8 digits)"
-                  value={newAcctPin}
-                  onChange={(e) => setNewAcctPin(e.target.value)}
-                  required
-                  className="rounded-input border border-border bg-background px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                <input
-                  type="number"
-                  placeholder="Minutes"
-                  value={newAcctMinutes}
-                  onChange={(e) => setNewAcctMinutes(e.target.value)}
-                  min={0}
-                  className="rounded-input border border-border bg-background px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                <input
-                  type="number"
-                  placeholder="Amount (₱)"
-                  value={newAcctPesos}
-                  onChange={(e) => setNewAcctPesos(e.target.value)}
-                  min={0}
-                  className="rounded-input border border-border bg-background px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="min-h-[44px] rounded-input bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition active:scale-[0.98] hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  Create
-                </button>
-              </div>
-            </form>
+              <BadgePill
+                tone={isRealtimeConnected ? "success" : "muted"}
+                className="hidden md:inline-flex"
+              >
+                {isRealtimeConnected ? "Live Broadcast" : "Polling"}
+              </BadgePill>
 
-            <div className="rounded-card border border-border bg-surface shadow-sm">
-              <div className="divide-y divide-border-subtle">
-                {accounts.length === 0 ? (
-                  <p className="p-4 text-sm text-muted-foreground">
-                    No customer accounts yet.
-                  </p>
+              <button
+                type="button"
+                onClick={() => void refreshAll()}
+                className={BTN_SECONDARY}
+                aria-label="Refresh data"
+              >
+                <ArrowPathIcon
+                  className={`h-4 w-4 ${isFetchingAny ? "animate-spin" : ""}`}
+                />
+                <span className="hidden sm:inline text-xs">Refresh</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLinkModalOpen(true)}
+                className={`hidden sm:inline-flex ${BTN_PRIMARY}`}
+              >
+                <PlusIcon className="h-4 w-4" />
+                Add PC
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className={`lg:hidden ${BTN_SECONDARY}`}
+                aria-label="Toggle color theme"
+              >
+                {darkMode ? (
+                  <SunIcon className="h-4 w-4" />
                 ) : (
-                  accounts.map((a) => (
-                    <div
-                      key={a.id}
-                      className="flex flex-wrap items-center justify-between gap-3 p-4"
-                    >
-                      <div>
-                        <p className="font-medium text-foreground">
-                          {a.username}{" "}
-                          <span
-                            className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${
-                              a.status === "banned"
-                                ? "bg-destructive/15 text-destructive"
-                                : "bg-success/15 text-success"
-                            }`}
-                          >
-                            {a.status === "banned" ? "Banned" : "Active"}
-                          </span>
-                        </p>
-                        <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                          Balance: {formatDuration(a.balance_seconds)}
-                          {a.active_pc_label ? ` • Playing on ${a.active_pc_label}` : ""}
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void runAction(`Topped up ${a.username} (+1hr / ₱20)`, async () => {
-                              await ownerFetch(`/api/owner/accounts/${a.id}/topup`, {
-                                token,
-                                body: { minutes: 60, amount_pesos: 20 },
-                              });
-                            })
-                          }
-                          className="rounded-input bg-primary px-3 py-1.5 font-mono text-xs font-semibold tabular-nums text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          +1hr (₱20)
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void runAction(
-                              a.status === "banned"
-                                ? `Unbanned ${a.username}`
-                                : `Banned ${a.username}`,
-                              async () => {
-                                await ownerFetch(`/api/owner/accounts/${a.id}/status`, {
-                                  method: "PATCH",
-                                  token,
-                                  body: {
-                                    status: a.status === "banned" ? "active" : "banned",
-                                    ban_reason:
-                                      a.status === "banned"
-                                        ? null
-                                        : "Suspended by owner",
-                                  },
-                                });
-                              },
-                            )
-                          }
-                          className="rounded-input border border-border px-3 py-1.5 text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {a.status === "banned" ? "Unban" : "Ban"}
-                        </button>
-                      </div>
-                    </div>
-                  ))
+                  <MoonIcon className="h-4 w-4" />
                 )}
-              </div>
-            </div>
-          </section>
-        )}
+              </button>
 
-        {activeTab === "reports" && (
-          <section className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-card border border-border bg-surface p-4 shadow-sm">
-              <h2 className="text-sm font-semibold text-muted-foreground">
-                Today&apos;s Cash Sales (sales_ledger)
-              </h2>
-              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-success">
-                {formatPesos(sales.total)}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {sales.entries.length} paid transactions
-              </p>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className={`lg:hidden ${BTN_SECONDARY}`}
+                aria-label="Sign out"
+              >
+                <ArrowRightOnRectangleIcon className="h-4 w-4" />
+              </button>
             </div>
-            <div className="rounded-card border border-border bg-surface p-4 shadow-sm">
-              <h2 className="text-sm font-semibold text-muted-foreground">
-                Today&apos;s Time Consumption (time_logs)
-              </h2>
-              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
-                {formatDuration(usage.total)}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {usage.entries.length} usage segments
-              </p>
-            </div>
-          </section>
-        )}
+          </div>
 
-        {activeTab === "settings" && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void runAction("Updated shop settings", async () => {
-                await ownerFetch("/api/owner/shop", {
-                  method: "PATCH",
-                  token,
-                  body: {
-                    name: shopNameInput.trim(),
-                    ...(recoveryPassInput.trim().length > 0
-                      ? { recovery_password: recoveryPassInput.trim() }
-                      : {}),
-                  },
-                });
-                setRecoveryPassInput("");
-              });
-            }}
-            className="max-w-lg space-y-4 rounded-card border border-border bg-surface p-5 shadow-sm"
-          >
-            <h2 className="text-base font-semibold tracking-tight">Shop Settings</h2>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground">
-                Shop Name
-              </label>
-              <input
-                type="text"
-                value={shopNameInput}
-                onChange={(e) => setShopNameInput(e.target.value)}
-                required
-                className="mt-1 w-full rounded-input border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground">
-                Offline Recovery Password (min 8 chars, leave blank to keep current)
-              </label>
-              <input
-                type="password"
-                value={recoveryPassInput}
-                onChange={(e) => setRecoveryPassInput(e.target.value)}
-                minLength={8}
-                placeholder={shop?.has_recovery_password ? "Already configured" : "Not set"}
-                className="mt-1 w-full rounded-input border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={busy}
-              className="min-h-[44px] rounded-input bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition active:scale-[0.98] hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Save Settings
-            </button>
-          </form>
-        )}
-      </main>
+          {/* Mobile / Tablet Navigation Bar */}
+          <nav className="flex gap-1.5 overflow-x-auto border-t border-border-subtle px-4 py-2 lg:hidden">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-input px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                  {item.badge !== undefined && (
+                    <span className="font-mono tabular-nums opacity-80">
+                      ({item.badge})
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
+          {activeTab === "pcs" && (
+            <PcsView
+              pcs={pcs}
+              slotInfo={slotInfo}
+              shop={shop}
+              todaySalesPesos={todaySalesQuery.data?.total_pesos ?? 0}
+              todayUsageSeconds={todayUsageQuery.data?.total_seconds ?? 0}
+              pendingOfflineGrantsCount={pendingOfflineGrantsCount}
+              getLiveRemaining={getLiveRemaining}
+              requestCtx={requestCtx}
+              onSelectPc={(pcId) => setSelectedPcId(pcId)}
+              onOpenLinkPc={() => setLinkModalOpen(true)}
+              onGoToReports={() => setActiveTab("reports")}
+              onGoToOfflineTools={() => setActiveTab("offline")}
+              onAfterMutation={handleMutationCommitted}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === "accounts" && (
+            <AccountsView
+              accounts={accounts}
+              shop={shop}
+              requestCtx={requestCtx}
+              onAfterMutation={handleMutationCommitted}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === "reports" && (
+            <ReportsView
+              pcs={pcs}
+              accounts={accounts}
+              sales={
+                reportSalesQuery.data ?? {
+                  total_pesos: 0,
+                  count: 0,
+                  entries: [],
+                }
+              }
+              usage={
+                reportUsageQuery.data ?? { total_seconds: 0, entries: [] }
+              }
+              loadingSales={reportSalesQuery.isLoading}
+              loadingUsage={reportUsageQuery.isLoading}
+              dateSelection={reportDateSelection}
+              onChangeDateSelection={setReportDateSelection}
+              usagePcId={usagePcId}
+              onChangeUsagePcId={setUsagePcId}
+              pendingOfflineGrantsCount={pendingOfflineGrantsCount}
+              syncingOfflineGrants={syncingGrants}
+              onSyncOfflineGrantsNow={() => void handleSyncOfflineGrantsNow()}
+            />
+          )}
+
+          {activeTab === "offline" && (
+            <OfflineToolsView
+              isAuthenticated
+              cachedSecrets={cachedSecrets}
+              secretsSyncedAt={secretsSyncedAt}
+              initialPcId={offlineInitialPcId}
+              ratePresets={shop?.rate_presets ?? []}
+              grantQueue={grantQueue}
+              syncingSecrets={syncingSecrets}
+              syncingGrants={syncingGrants}
+              onSyncSecrets={() => void syncOfflineSecrets(false)}
+              onLogOfflineGrant={handleLogOfflineGrant}
+              onRemoveGrant={handleRemoveGrant}
+              onClearSyncedGrants={handleClearSyncedGrants}
+              onSyncGrantsNow={() => void handleSyncOfflineGrantsNow()}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === "settings" && (
+            <SettingsView
+              shop={shop}
+              slotInfo={slotInfo}
+              realtimeStatus={realtimeStatus}
+              cachedSecretsCount={cachedSecrets.length}
+              secretsSyncedAt={secretsSyncedAt}
+              syncingSecrets={syncingSecrets}
+              requestCtx={requestCtx}
+              onSyncSecrets={() => void syncOfflineSecrets(false)}
+              onAfterMutation={handleMutationCommitted}
+              onNotify={notify}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Per-PC Full Control SlideOver */}
+      <PcControlDrawer
+        pc={selectedPc}
+        allPcs={pcs}
+        shop={shop}
+        liveRemainingSeconds={selectedPc ? getLiveRemaining(selectedPc) : 0}
+        hasCachedSecret={
+          selectedPc
+            ? cachedSecrets.some((s) => s.pc_id === selectedPc.id)
+            : false
+        }
+        requestCtx={requestCtx}
+        onClose={() => setSelectedPcId(null)}
+        onOpenOfflineCode={(pcId) => {
+          setSelectedPcId(null);
+          setOfflineInitialPcId(pcId);
+          setActiveTab("offline");
+        }}
+        onAfterMutation={handleMutationCommitted}
+        onPcRenamed={handlePcRenamed}
+        onPcUnlinked={handlePcUnlinked}
+        onNotify={notify}
+      />
+
+      {/* Link New PC Modal */}
+      <LinkPcModal
+        open={linkModalOpen}
+        onClose={() => setLinkModalOpen(false)}
+        pcs={pcs}
+        requestCtx={requestCtx}
+        onLinked={handlePcLinked}
+      />
+
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
+  );
+}
+
+export function DevControllerClient() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: 1,
+            refetchOnWindowFocus: true,
+          },
+        },
+      }),
+  );
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AdminConsoleInner />
+    </QueryClientProvider>
   );
 }

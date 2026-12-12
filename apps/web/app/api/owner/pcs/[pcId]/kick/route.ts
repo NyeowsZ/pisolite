@@ -53,6 +53,9 @@ export async function POST(
     if (ended) await emitSignal(pcId, "session");
     if (queuedLockNow) await emitSignal(pcId, "command");
     publishOwnerSignal(shopId, { event: "pc_updated", pc_id: pcId });
+    if (ended) {
+      publishOwnerSignal(shopId, { event: "account_updated", pc_id: pcId });
+    }
 
     return jsonOk({ ok: true, ended, queued_lock_now: queuedLockNow });
   } catch (err) {

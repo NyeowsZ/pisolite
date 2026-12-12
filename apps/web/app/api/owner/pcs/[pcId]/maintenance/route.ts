@@ -22,6 +22,9 @@ export async function POST(
     });
 
     publishOwnerSignal(shopId, { event: "pc_updated", pc_id: pcId });
+    if (outcome.changed && body.enabled) {
+      publishOwnerSignal(shopId, { event: "account_updated", pc_id: pcId });
+    }
     return jsonOk({ ok: true, ...outcome });
   } catch (err) {
     return handleRouteError(err);

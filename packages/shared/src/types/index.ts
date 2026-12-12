@@ -88,7 +88,7 @@ export interface SalesEntryDto {
   id: string;
   pc_id: string | null;
   customer_account_id: string | null;
-  source: "remote_owner" | "offline_code";
+  source: "manual_cash" | "remote_owner" | "offline_code";
   target_type: "guest_session" | "account_topup";
   amount_pesos: number;
   minutes_granted: number;

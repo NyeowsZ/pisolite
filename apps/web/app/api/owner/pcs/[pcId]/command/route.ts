@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { pcCommands } from "@/db/schema";
 import { assertPcOwnership, verifyOwnerRequest } from "@/lib/auth";
 import { handleRouteError, jsonOk } from "@/lib/http";
-import { emitSignal } from "@/lib/realtime";
+import { emitSignal, publishOwnerSignal } from "@/lib/realtime";
 
 export async function POST(
   request: NextRequest,
@@ -26,6 +26,7 @@ export async function POST(
       .returning();
 
     await emitSignal(pcId, "command");
+    publishOwnerSignal(shopId, { event: "pc_updated", pc_id: pcId });
     return jsonOk(
       {
         command: {

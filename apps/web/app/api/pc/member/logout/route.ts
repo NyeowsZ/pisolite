@@ -27,6 +27,7 @@ export async function POST(request: NextRequest) {
     });
 
     publishOwnerSignal(shopId, { event: "pc_updated", pc_id: pcId });
+    publishOwnerSignal(shopId, { event: "account_updated", pc_id: pcId });
     return jsonOk({ balance_seconds: res.balanceSeconds ?? 0 });
   } catch (err) {
     return handleRouteError(err);

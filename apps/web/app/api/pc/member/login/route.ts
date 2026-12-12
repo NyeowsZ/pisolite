@@ -107,6 +107,11 @@ export async function POST(request: NextRequest) {
 
     await emitSignal(pcId, "session");
     publishOwnerSignal(shopId, { event: "pc_updated", pc_id: pcId });
+    publishOwnerSignal(shopId, {
+      event: "account_updated",
+      account_id: account.id,
+      pc_id: pcId,
+    });
 
     return jsonOk({ session });
   } catch (err) {

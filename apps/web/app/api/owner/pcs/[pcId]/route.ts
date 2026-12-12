@@ -89,6 +89,7 @@ export async function DELETE(
 
     await emitSignal(pcId, "command");
     publishOwnerSignal(shopId, { event: "pc_updated", pc_id: pcId });
+    publishOwnerSignal(shopId, { event: "account_updated", pc_id: pcId });
 
     return jsonOk({ ok: true });
   } catch (err) {

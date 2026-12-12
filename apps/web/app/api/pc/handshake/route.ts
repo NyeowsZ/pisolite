@@ -317,6 +317,9 @@ export async function POST(request: NextRequest) {
     }
 
     publishOwnerSignal(shopId, { event: "pc_updated", pc_id: pcId });
+    if (body.pending_member_logout) {
+      publishOwnerSignal(shopId, { event: "account_updated", pc_id: pcId });
+    }
 
     return jsonOk({
       realtime_url: realtimeUrl,

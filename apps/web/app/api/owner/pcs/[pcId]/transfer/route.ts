@@ -25,6 +25,7 @@ export async function POST(
 
     publishOwnerSignal(shopId, { event: "pc_updated", pc_id: pcId });
     publishOwnerSignal(shopId, { event: "pc_updated", pc_id: body.to_pc_id });
+    publishOwnerSignal(shopId, { event: "account_updated", pc_id: body.to_pc_id });
 
     return jsonOk(result);
   } catch (err) {
