@@ -1,5 +1,5 @@
 use serde::Serialize;
-use tauri::{AppHandle, Manager, WindowEvent};
+use tauri::{AppHandle, WindowEvent};
 
 #[derive(Serialize)]
 struct IpcConfig {
@@ -28,7 +28,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![get_ipc_config, exit_app])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_default();
+                api.prevent_close();
                 if window.label() == "dialog" {
                     let _ = window.hide();
                 }
