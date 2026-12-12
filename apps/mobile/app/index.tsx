@@ -262,7 +262,7 @@ export default function OwnerHomeScreen() {
           </Pressable>
 
           <Pressable
-            onPress={() => handleOpenStubRoute("Add PC", "/add-pc")}
+            onPress={() => router.push("/add-pc" as Href)}
             className="min-h-[40px] items-center justify-center rounded-input border border-border bg-surface px-3.5 py-2"
           >
             <Text className="text-xs font-semibold text-foreground">
@@ -375,6 +375,14 @@ export default function OwnerHomeScreen() {
               Pair your first PC agent using + Add PC to start monitoring live
               sessions.
             </Text>
+            <Pressable
+              onPress={() => router.push("/add-pc" as Href)}
+              className="mt-3 min-h-[40px] items-center justify-center rounded-input bg-primary px-4 py-2"
+            >
+              <Text className="text-xs font-semibold text-primary-foreground">
+                + Add PC
+              </Text>
+            </Pressable>
           </View>
         ) : null}
 
