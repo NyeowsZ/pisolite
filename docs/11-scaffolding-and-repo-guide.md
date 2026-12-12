@@ -274,7 +274,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_or_anon_jwt
 - [x] 3. Verify ISP-disconnect and dual-PC member transfer/ban gates.
 
 ### Phase 4 — Production Owner Android APK (`apps/mobile`)
-1. Scaffold `apps/mobile` with Expo SDK 52+, Expo Router, NativeWind v5 (reusing `DESIGN_CONTEXT.md` tokens), TanStack Query v5, `expo-secure-store`, `expo-camera`, and monorepo `metro.config.js`.
+- [x] 1. Scaffold `apps/mobile` with Expo SDK 52+, Expo Router, NativeWind v5 (reusing `DESIGN_CONTEXT.md` tokens), TanStack Query v5, `expo-secure-store`, `expo-camera`, and monorepo `metro.config.js`.
 2. Implement resilient API client, serialized `SecureStore` cache (`offline_otp_secret` + Offline Grant Queue), Offline Cold-Launch Bypass, `RealtimeSignalClient` (`shop:<shop_id>`), hybrid QR scanner (`expo-qr-scanner-and-pass-export`), and keyboard/modal surfaces (`rn-keyboard-and-gesture-surfaces`).
 3. Build Android APK via EAS Build and run the real-shop pilot.
 

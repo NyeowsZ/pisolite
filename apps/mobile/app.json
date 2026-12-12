@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "PisoLite Owner",
+    "slug": "pisolite-owner",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "scheme": "pisolite",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.pisolite.owner",
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow PisoLite Owner to scan PC pairing QR codes."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

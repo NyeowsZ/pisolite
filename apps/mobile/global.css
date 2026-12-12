@@ -1,0 +1,83 @@
+@import "tailwindcss";
+@import "nativewind/theme";
+
+/* Enables class-based dark mode */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Light mode tokens (Owner App default) — DESIGN_CONTEXT.md 60-30-10 Electric Violet */
+:root {
+  --color-background: #F8FAFC;
+  --color-foreground: #09090B;
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #FFFFFF;
+  --color-muted: #F1F5F9;
+  --color-muted-foreground: #52525B;
+  --color-border: #E4E4E7;
+  --color-border-subtle: #F4F4F5;
+  --color-primary: #7C3AED;
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-hover: #6D28D9;
+  --color-ring: #7C3AED;
+  --color-success: #047857;
+  --color-success-foreground: #FFFFFF;
+  --color-warning: #B45309;
+  --color-warning-foreground: #FFFFFF;
+  --color-destructive: #DC2626;
+  --color-destructive-foreground: #FFFFFF;
+  --color-info: #0369A1;
+  --color-info-foreground: #FFFFFF;
+  --radius-card: 16px;
+  --radius-input: 12px;
+}
+
+/* Dark mode tokens */
+.dark {
+  --color-background: #09090B;
+  --color-foreground: #FAFAFA;
+  --color-surface: #121215;
+  --color-surface-elevated: #18181B;
+  --color-muted: #27272A;
+  --color-muted-foreground: #A1A1AA;
+  --color-border: #27272A;
+  --color-border-subtle: #1F1F23;
+  --color-primary: #7C3AED;
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-hover: #8B5CF6;
+  --color-ring: #A78BFA;
+  --color-success: #10B981;
+  --color-success-foreground: #09090B;
+  --color-warning: #F59E0B;
+  --color-warning-foreground: #09090B;
+  --color-destructive: #F87171;
+  --color-destructive-foreground: #09090B;
+  --color-info: #38BDF8;
+  --color-info-foreground: #09090B;
+}
+
+/* Map CSS variables to Tailwind v4 @theme */
+@theme {
+  --color-background: var(--color-background);
+  --color-foreground: var(--color-foreground);
+  --color-surface: var(--color-surface);
+  --color-surface-elevated: var(--color-surface-elevated);
+  --color-muted: var(--color-muted);
+  --color-muted-foreground: var(--color-muted-foreground);
+  --color-border: var(--color-border);
+  --color-border-subtle: var(--color-border-subtle);
+  --color-primary: var(--color-primary);
+  --color-primary-foreground: var(--color-primary-foreground);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-ring: var(--color-ring);
+  --color-success: var(--color-success);
+  --color-success-foreground: var(--color-success-foreground);
+  --color-warning: var(--color-warning);
+  --color-warning-foreground: var(--color-warning-foreground);
+  --color-destructive: var(--color-destructive);
+  --color-destructive-foreground: var(--color-destructive-foreground);
+  --color-info: var(--color-info);
+  --color-info-foreground: var(--color-info-foreground);
+  --radius-card: var(--radius-card);
+  --radius-input: var(--radius-input);
+  --font-sans: 'Google Sans', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
