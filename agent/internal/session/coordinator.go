@@ -100,6 +100,20 @@ func (c *Coordinator) Snapshot() ipc.StateSnapshot {
 	}
 }
 
+// SetUIPID records the active pisolite-ui.exe PID and, if currently locked,
+// pushes an updated LOCK_ENGAGE directive so the helper's focus guard targets it.
+func (c *Coordinator) SetUIPID(pid int) {
+	c.mu.Lock()
+	c.uiPID = pid
+	locked := IsLockedMode(c.mode)
+	ipcSrv := c.IPC
+	c.mu.Unlock()
+
+	if locked && pid > 0 && ipcSrv != nil {
+		ipcSrv.BroadcastHelper(ipc.HelperDirective{Type: "LOCK_ENGAGE", UIPID: pid})
+	}
+}
+
 func (c *Coordinator) CurrentHelperDirective() ipc.HelperDirective {
 	c.mu.Lock()
 	locked := IsLockedMode(c.mode)

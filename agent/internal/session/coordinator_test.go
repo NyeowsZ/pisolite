@@ -107,3 +107,12 @@ func TestCoordinatorUnpairedOfflineUnlockAndLockNow(t *testing.T) {
 		t.Fatalf("expected PAIRING after locking unpaired PC, got %s", coord.Snapshot().Mode)
 	}
 }
+
+func TestCoordinatorSetUIPIDUpdatesHelperDirective(t *testing.T) {
+	coord := NewCoordinator(config.NewStore(t.TempDir()))
+	coord.SetUIPID(4242)
+	dir := coord.CurrentHelperDirective()
+	if dir.Type != "LOCK_ENGAGE" || dir.UIPID != 4242 {
+		t.Fatalf("expected LOCK_ENGAGE with UIPID=4242, got %+v", dir)
+	}
+}

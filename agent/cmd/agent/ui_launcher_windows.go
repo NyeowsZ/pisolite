@@ -30,9 +30,29 @@ var (
 	procCreateProcessAsUserW         = advapi32.NewProc("CreateProcessAsUserW")
 )
 
+// activeConsoleUserSID returns the Windows SID string of the currently logged-in
+// interactive desktop user, or "" if no console user session is active.
+func activeConsoleUserSID() string {
+	sessID, _, _ := procWTSGetActiveConsoleSessionId.Call()
+	if uint32(sessID) == 0xFFFFFFFF {
+		return ""
+	}
+	var userToken windows.Token
+	r1, _, _ := procWTSQueryUserToken.Call(sessID, uintptr(unsafe.Pointer(&userToken)))
+	if r1 == 0 {
+		return ""
+	}
+	defer userToken.Close()
+	tu, err := userToken.GetTokenUser()
+	if err != nil || tu == nil || tu.User.Sid == nil {
+		return ""
+	}
+	return tu.User.Sid.String()
+}
+
 // startUIWatchdog ensures pisolite-ui.exe and pisolite-agent.exe --helper are running
 // in the active user's desktop session whenever the agent runs as a Windows Service (Session 0).
-func startUIWatchdog(ctx context.Context, port int, uiToken, helperToken string) {
+func startUIWatchdog(ctx context.Context, port int, uiToken, helperToken string, onUILaunched func(pid int)) {
 	isSvc, err := svc.IsWindowsService()
 	if err != nil || !isSvc {
 		return
@@ -66,7 +86,7 @@ func startUIWatchdog(ctx context.Context, port int, uiToken, helperToken string)
 	tryLaunch := func() {
 		// 1. Ensure Session 1 lockdown/keyboard-blocker helper is running
 		if !isHelperAlive() {
-			h, err := launchInActiveSession(exePath, fmt.Sprintf(`"%s" --helper`, exePath), installDir, []string{
+			h, _, err := launchInActiveSession(exePath, fmt.Sprintf(`"%s" --helper`, exePath), installDir, []string{
 				fmt.Sprintf("PISOLITE_IPC_PORT=%d", port),
 				fmt.Sprintf("PISOLITE_HELPER_TOKEN=%s", helperToken),
 			}, true)
@@ -90,7 +110,7 @@ func startUIWatchdog(ctx context.Context, port int, uiToken, helperToken string)
 				}
 			}
 		}
-		h, err := launchInActiveSession(uiExe, fmt.Sprintf(`"%s"`, uiExe), installDir, []string{
+		h, pid, err := launchInActiveSession(uiExe, fmt.Sprintf(`"%s"`, uiExe), installDir, []string{
 			fmt.Sprintf("PISOLITE_IPC_PORT=%d", port),
 			fmt.Sprintf("PISOLITE_IPC_TOKEN=%s", uiToken),
 		}, false)
@@ -98,7 +118,10 @@ func startUIWatchdog(ctx context.Context, port int, uiToken, helperToken string)
 			log.Printf("UI watchdog launch skipped/failed: %v", err)
 		} else {
 			_ = windows.CloseHandle(h)
-			log.Printf("UI watchdog launched %s in active desktop session", uiExe)
+			if onUILaunched != nil && pid > 0 {
+				onUILaunched(int(pid))
+			}
+			log.Printf("UI watchdog launched %s (PID %d) in active desktop session", uiExe, pid)
 		}
 	}
 
@@ -121,23 +144,23 @@ func startUIWatchdog(ctx context.Context, port int, uiToken, helperToken string)
 	}
 }
 
-func launchInActiveSession(appPath, cmdLineStr, workDir string, extraEnv []string, noWindow bool) (windows.Handle, error) {
+func launchInActiveSession(appPath, cmdLineStr, workDir string, extraEnv []string, noWindow bool) (windows.Handle, uint32, error) {
 	sessID, _, _ := procWTSGetActiveConsoleSessionId.Call()
 	if uint32(sessID) == 0xFFFFFFFF {
-		return 0, fmt.Errorf("no active console session")
+		return 0, 0, fmt.Errorf("no active console session")
 	}
 
 	var userToken windows.Token
 	r1, _, err := procWTSQueryUserToken.Call(sessID, uintptr(unsafe.Pointer(&userToken)))
 	if r1 == 0 {
-		return 0, fmt.Errorf("WTSQueryUserToken(session=%d): %w", sessID, err)
+		return 0, 0, fmt.Errorf("WTSQueryUserToken(session=%d): %w", sessID, err)
 	}
 	defer userToken.Close()
 
 	var envBlock uintptr
 	r1, _, err = procCreateEnvironmentBlock.Call(uintptr(unsafe.Pointer(&envBlock)), uintptr(userToken), 0)
 	if r1 == 0 {
-		return 0, fmt.Errorf("CreateEnvironmentBlock: %w", err)
+		return 0, 0, fmt.Errorf("CreateEnvironmentBlock: %w", err)
 	}
 	defer procDestroyEnvironmentBlock.Call(envBlock)
 
@@ -176,10 +199,10 @@ func launchInActiveSession(appPath, cmdLineStr, workDir string, extraEnv []strin
 		uintptr(unsafe.Pointer(&pi)),
 	)
 	if r1 == 0 {
-		return 0, fmt.Errorf("CreateProcessAsUserW: %w", err)
+		return 0, 0, fmt.Errorf("CreateProcessAsUserW: %w", err)
 	}
 	_ = windows.CloseHandle(pi.Thread)
-	return pi.Process, nil
+	return pi.Process, pi.ProcessId, nil
 }
 
 // appendEnvVarsToBlock copies a Windows UTF-16 double-NUL-terminated environment block

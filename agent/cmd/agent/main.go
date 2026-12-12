@@ -100,6 +100,21 @@ func runAgentLoop(ctx context.Context) {
 	coord := session.NewCoordinator(store)
 	syncEng := session.NewSyncEngine(coord, apiBaseURL)
 
+	isSvc, _ := svc.IsWindowsService()
+	if isSvc {
+		coord.OnPolicyChange = func(locked bool) {
+			if locked {
+				if sid := activeConsoleUserSID(); sid != "" {
+					if err := lockdown.SetCADPolicies(sid, true); err != nil {
+						log.Printf("SetCADPolicies(locked=true) warning: %v", err)
+					}
+				}
+			} else {
+				_ = lockdown.RestoreAllUserPolicies()
+			}
+		}
+	}
+
 	uiToken := os.Getenv("PISOLITE_IPC_TOKEN")
 	if uiToken == "" {
 		uiToken = session.RandomHex(32)
@@ -129,14 +144,46 @@ func runAgentLoop(ctx context.Context) {
 			return map[string]any{"ok": true}
 		},
 		UninstallPreflight: func() map[string]any {
+			procs, _ := installer.ListRunningProcesses()
+			freezeDetected, freezeTool := installer.DetectFreezeToolFromList(procs)
 			return map[string]any{
 				"ok":                   true,
 				"is_paired":            store.HasCredentials(),
-				"deep_freeze_detected": false,
+				"deep_freeze_detected": freezeDetected,
+				"freeze_tool_name":     freezeTool,
 			}
 		},
 		UninstallExecute: func(method, code, challengeCode string, confirmThawed bool) map[string]any {
-			return map[string]any{"ok": false, "code": "INVALID_CREDENTIALS", "message": "Owner auth required"}
+			procs, _ := installer.ListRunningProcesses()
+			if freezeDetected, freezeTool := installer.DetectFreezeToolFromList(procs); freezeDetected && !confirmThawed {
+				return map[string]any{
+					"ok":      false,
+					"code":    "DEEP_FREEZE_CONFIRM_REQUIRED",
+					"message": fmt.Sprintf("%s detected. Confirm this PC is THAWED before uninstalling.", freezeTool),
+				}
+			}
+			if store.HasCredentials() {
+				creds, err := store.LoadCredentials()
+				if err != nil {
+					return map[string]any{"ok": false, "code": "INTERNAL_ERROR", "message": "Failed to load credentials"}
+				}
+				cfg, _ := store.LoadCachedConfig()
+				var verifyErr error
+				switch method {
+				case "totp":
+					verifyErr = coord.Verifier.VerifyTOTP(creds.OfflineOTPSecret, code)
+				case "challenge":
+					verifyErr = coord.Verifier.VerifyChallenge(creds.OfflineOTPSecret, challengeCode, code)
+				case "recovery":
+					verifyErr = coord.Verifier.VerifyRecoveryPassword(cfg.RecoveryPasswordHash, code)
+				default:
+					return map[string]any{"ok": false, "code": "INVALID_METHOD", "message": "Unsupported verification method"}
+				}
+				if verifyErr != nil {
+					return map[string]any{"ok": false, "code": "INVALID_CREDENTIALS", "message": verifyErr.Error()}
+				}
+			}
+			return map[string]any{"ok": true}
 		},
 		UninstallFinish: func() map[string]any {
 			return map[string]any{"ok": true}
@@ -162,7 +209,7 @@ func runAgentLoop(ctx context.Context) {
 	}
 	log.Printf("PisoLite Agent Service listening on 127.0.0.1:%d (API: %s)", port, apiBaseURL)
 
-	go startUIWatchdog(ctx, port, uiToken, helperToken)
+	go startUIWatchdog(ctx, port, uiToken, helperToken, coord.SetUIPID)
 	syncEng.Start(ctx)
 
 	ticker := time.NewTicker(1 * time.Second)
@@ -171,6 +218,9 @@ func runAgentLoop(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
+			if isSvc {
+				_ = lockdown.RestoreAllUserPolicies()
+			}
 			_ = ipcSrv.Shutdown(context.Background())
 			return
 		case <-ticker.C:
@@ -236,11 +286,6 @@ func runHelper() {
 
 func runUninstall(cliMode, forceSafeMode bool) {
 	_ = os.Chdir(os.TempDir())
-	if forceSafeMode {
-		log.Println("Safe Mode emergency uninstall requested (requires Windows Safe Mode).")
-		_ = lockdown.RestoreAllUserPolicies()
-		return
-	}
 	installDir := config.DefaultInstallDir
 	if exePath, err := os.Executable(); err == nil {
 		installDir = filepath.Dir(exePath)
@@ -248,6 +293,13 @@ func runUninstall(cliMode, forceSafeMode bool) {
 	dataDir := os.Getenv("PISOLITE_DATA_DIR")
 	if dataDir == "" {
 		dataDir = config.DefaultDataDir
+	}
+	if forceSafeMode {
+		if err := installer.UninstallSafeMode(installDir, dataDir, lockdown.RestoreAllUserPolicies); err != nil {
+			log.Fatalf("Safe Mode emergency uninstall failed: %v", err)
+		}
+		log.Println("Safe Mode emergency uninstall complete.")
+		return
 	}
 	store := config.NewStore(dataDir)
 	isPaired := store.HasCredentials()
@@ -260,7 +312,11 @@ func runUninstall(cliMode, forceSafeMode bool) {
 			recoveryHash = cfg.RecoveryPasswordHash
 		}
 	}
-	if err := installer.UninstallInteractive(installDir, isPaired, otpSecret, recoveryHash, lockdown.RestoreAllUserPolicies); err != nil {
+	onPairedUninstall := func() {
+		// Best-effort audit log; cloud admin-alert endpoint will be wired here once available.
+		log.Printf("Paired PC uninstall authorized by owner (dataDir=%s).", dataDir)
+	}
+	if err := installer.UninstallInteractive(installDir, dataDir, isPaired, otpSecret, recoveryHash, lockdown.RestoreAllUserPolicies, onPairedUninstall); err != nil {
 		log.Fatalf("Uninstall failed: %v", err)
 	}
 }
