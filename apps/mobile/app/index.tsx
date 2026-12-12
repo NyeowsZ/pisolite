@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   Pressable,
   RefreshControl,
@@ -158,16 +157,6 @@ export default function OwnerHomeScreen() {
     }
   }, [pcsQuery, salesQuery, refreshPendingGrants]);
 
-  const handleOpenStubRoute = useCallback(
-    (label: string, path: string) => {
-      Alert.alert(
-        label,
-        `${label} (${path}) will be wired in the next phase.`,
-      );
-    },
-    [],
-  );
-
   if (status === "booting") {
     return (
       <SafeAreaView className="flex-1 items-center justify-center bg-background">
@@ -271,7 +260,7 @@ export default function OwnerHomeScreen() {
           </Pressable>
 
           <Pressable
-            onPress={() => handleOpenStubRoute("Customers", "/customers")}
+            onPress={() => router.push("/customers" as Href)}
             className="min-h-[40px] items-center justify-center rounded-input border border-border bg-surface px-3.5 py-2"
           >
             <Text className="text-xs font-semibold text-foreground">
@@ -280,14 +269,14 @@ export default function OwnerHomeScreen() {
           </Pressable>
 
           <Pressable
-            onPress={() => handleOpenStubRoute("Sales", "/sales")}
+            onPress={() => router.push("/sales" as Href)}
             className="min-h-[40px] items-center justify-center rounded-input border border-border bg-surface px-3.5 py-2"
           >
             <Text className="text-xs font-semibold text-foreground">Sales</Text>
           </Pressable>
 
           <Pressable
-            onPress={() => handleOpenStubRoute("Settings", "/settings")}
+            onPress={() => router.push("/settings" as Href)}
             className="min-h-[40px] items-center justify-center rounded-input border border-border bg-surface px-3.5 py-2"
           >
             <Text className="text-xs font-semibold text-foreground">
