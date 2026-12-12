@@ -923,7 +923,7 @@ export default function App() {
           type="button"
           onClick={() => {
             if (mode === "PAIRING" && cfg && cfg.port > 0) {
-              void ipcFetch(cfg, "/ipc/offline-unlock", {
+              void ipcFetch(cfg, "/ipc/offline/unlock", {
                 method: "POST",
                 body: { method: "unpaired", code: "" },
               });
