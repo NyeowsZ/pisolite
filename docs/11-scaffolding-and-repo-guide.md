@@ -253,13 +253,14 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_or_anon_jwt
 ## 7. Phased Scaffolding Checklists
 
 ### Phase 1 — Cloud Core & Dev Web Controller
-1. Create root `pnpm-workspace.yaml`, `.npmrc`, `package.json`, `tsconfig.base.json`, `.gitignore`.
-2. Scaffold `packages/shared` (Zod schemas, error codes, DTO types, pure-JS `offline-otp.ts` + test vectors).
-3. Scaffold `apps/web` (Next.js App Router + Tailwind CSS v4 + TanStack Query v5 + `drizzle-orm` + `@electric-sql/pglite` + `postgres` + `jose` + `bcryptjs` + `zod`).
-4. Author `apps/web/db/schema.ts`, generate initial migration (`db:generate`), implement `db/index.ts`, `db/migrate.ts`, `db/reset.ts`, `db/seed.ts`, and write `db/supabase/01-rls-and-pc-signals.sql` + `02-realtime-messages-rls.sql`.
-5. Implement shared libs under `apps/web/lib/` and all `/api/owner/*` + `/api/pc/*` routes.
-6. Run `design-context-generator` to lock `DESIGN_CONTEXT.md` tokens, then build the Dev Web Controller UI under `apps/web/app/(dev-controller)/`.
-7. Pass all in-process `test:api` suites and the 8-point `mock-pc.ts` verification gate against live Supabase.
+- [x] 1. Create root `pnpm-workspace.yaml`, `.npmrc`, `package.json`, `tsconfig.base.json`, `.gitignore`.
+- [x] 2. Scaffold `packages/shared` (Zod schemas, error codes, DTO types, pure-JS `offline-otp.ts` + unit tests).
+- [x] 3. Scaffold `apps/web` (Next.js App Router + Tailwind CSS v4 + TanStack Query v5 + `drizzle-orm` + `@electric-sql/pglite` + `postgres` + `jose` + `bcryptjs` + `zod`).
+- [x] 4. Author `apps/web/db/schema.ts`, generate initial migration (`db:generate`), implement `db/index.ts`, `db/migrate.ts`, `db/reset.ts`, `db/seed.ts`, and write `db/supabase/01-rls-and-pc-signals.sql` + `02-realtime-messages-rls.sql`.
+- [x] 5a. Implement shared libs under `apps/web/lib/` (`http`, `crypto`, `jwt`, `auth`, `pc-auth`, `rate-limit`, `realtime`, `slot-cap`, `ledger`, `account-guard`, `session-engine`, `db-errors`) + unit/PGlite engine tests.
+- [ ] 5b. Implement all `/api/owner/*` + `/api/pc/*` Route Handlers.
+- [ ] 6. Build the Dev Web Controller UI under `apps/web/app/(dev-controller)/` using `DESIGN_CONTEXT.md` tokens.
+- [ ] 7. Pass all in-process `test:api` suites and the 8-point `mock-pc.ts` verification gate against live Supabase.
 
 ### Phase 2 — Go Windows Agent & Tauri 2 Display UI
 1. Initialize `agent/go.mod` and package skeleton matching `docs/local/go/README.md`.

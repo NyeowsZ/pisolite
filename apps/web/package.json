@@ -11,8 +11,8 @@
     "db:migrate": "node --import tsx db/migrate.ts",
     "db:reset": "node --import tsx db/reset.ts",
     "db:seed": "node --import tsx db/seed.ts",
-    "test:unit": "node --import tsx --test lib/db-errors.test.ts",
-    "test:db": "node --import tsx --test scripts/test-db-schema.ts",
+    "test:unit": "node --import tsx --test lib/db-errors.test.ts lib/crypto-jwt.test.ts",
+    "test:db": "node --import tsx --test scripts/test-db-schema.ts scripts/test-lib-engines.ts",
     "test:api": "node --import tsx --test scripts/test-api-*.ts"
   },
   "dependencies": {
