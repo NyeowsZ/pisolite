@@ -263,10 +263,10 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_or_anon_jwt
 - [x] 7. Pass in-process `test:api` suite and live Supabase verification (`:6543` migrate/seed, `01-rls-and-pc-signals.sql`, 13-step `curl` smoke test, and live `pc_signals` RLS + HTTP Broadcast WebSocket).
 
 ### Phase 2 — Go Windows Agent & Tauri 2 Display UI
-1. Initialize `agent/go.mod` and package skeleton matching `docs/local/go/README.md`.
-2. Scaffold `apps/pc-ui` (Tauri 2 + Vite + React + TypeScript + Tailwind CSS v4) with 3 windows (`lockscreen`, `actionbar`, hidden `dialog`) consuming `DESIGN_CONTEXT.md` tokens and `docs/local/ipc-contract.md`.
-3. Implement Go Service (`LocalSystem`), Session 1 `--helper`, loopback IPC + Admin Named Pipe, Phoenix WS `pc_signals`, monotonic `GetTickCount64` timer, lockdown, safe 5-min grace cleanup, and `cmd/setup` single-`.exe` installer.
-4. Build `PisoLite-Setup.exe` via `agent/scripts/build.ps1` and pass the Windows 10/11 Admin + Deep Freeze verification gate.
+- [x] 1. Initialize `agent/go.mod` and package skeleton matching `docs/local/go/README.md`.
+- [x] 2. Scaffold `apps/pc-ui` (Tauri 2 + Vite + React + TypeScript + Tailwind CSS v4) with 3 windows (`lockscreen`, `actionbar`, hidden `dialog`) consuming `DESIGN_CONTEXT.md` tokens and `docs/local/ipc-contract.md`.
+- [x] 3. Implement Go Service (`LocalSystem`), Session 1 `--helper`, loopback IPC + Admin Named Pipe, Phoenix WS `pc_signals`, monotonic `GetTickCount64` timer, lockdown, safe 5-min grace cleanup, and `cmd/setup` single-`.exe` installer (`go test ./...` + `go build ./...` passing).
+- [ ] 4. Build `PisoLite-Setup.exe` via `agent/scripts/build.ps1` and pass the Windows 10/11 Admin + Deep Freeze verification gate.
 
 ### Phase 3 — Offline Resilience & Customer Accounts
 1. Verify `packages/shared/src/offline-otp.ts` <-> `agent/internal/offline` interop vectors (`pnpm test:shared` + `go test ./...`).
