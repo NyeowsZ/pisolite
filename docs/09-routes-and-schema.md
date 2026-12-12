@@ -8,6 +8,7 @@
 
 #### Auth & Shop Settings
 - `POST /api/owner/login` — Validate `.env` owner username & password (`OWNER_USERNAME` / `OWNER_PASSWORD`) and mint signed Owner JWT *(multi-tenant signup / `POST /api/owner/shop` deferred)*.
+- `POST /api/owner/realtime/token` — Mint short-lived, shop-scoped Supabase Realtime Broadcast JWT (`shop:<shop_id>`) for live Owner Web/Expo dashboard sync (returns `503` when `REALTIME_ENABLED !== 'true'`).
 - `GET /api/owner/shop` — Fetch shop profile, plan slot cap, rate presets, lockscreen/alert/grace settings.
 - `PATCH /api/owner/shop` — Update shop name, rate presets, wallpaper, `recovery_password`, low-time alert settings, and 5-min grace cleanup settings.
 
@@ -63,9 +64,11 @@
 
 ---
 
-### C. Realtime Signal *(Read-Only WebSocket + RLS)*
-- **Channel / Table:** `pc_signals` *(Added to `supabase_realtime` publication; RLS: `SELECT` only where `role = 'authenticated'`, `scope = 'signal_readonly'`, and `pc_id = jwt.pc_id`)*
-- **Payload:** 3 monotonic counters (`session_ver`, `config_ver`, `command_ver`, `updated_at`) -> Go pulls `GET /api/pc/<category>` for every counter that increased (eliminates lost-update races).
+### C. Realtime Signals *(Read-Only WebSocket + RLS)*
+- **PC Channel / Table (`postgres_changes`):** `pc_signals` *(Added to `supabase_realtime` publication; RLS: `SELECT` only where `role = 'authenticated'`, `scope = 'signal_readonly'`, and `pc_id = jwt.pc_id`)*
+  - **Payload:** 3 monotonic counters (`session_ver`, `config_ver`, `command_ver`, `updated_at`) -> Go pulls `GET /api/pc/<category>` for every counter that increased (eliminates lost-update races).
+- **Owner Channel (`Realtime Broadcast` — Private Channel):** `shop:<shop_id>` *(RLS on `realtime.messages`: `SELECT` only where `role = 'authenticated'`, `user_role = 'OWNER'`, and `topic = 'shop:' || shop_id`)*
+  - **Payload:** Thin (~120B) refetch signal (`{ event, pc_id?, account_id?, updated_at }`) published non-fatally via Next.js `after()` -> Owner Web/Expo invalidates TanStack Query caches (falls back to adaptive polling on disconnect or `503`).
 
 ---
 

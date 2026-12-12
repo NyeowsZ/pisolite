@@ -15,6 +15,7 @@ Refer to [10 — Shared Libs, Guards & Route Mapping](../10-shared-libs-and-guar
 - **Supabase Realtime JWT & Publication (`jwt.mintPcSignalToken` / `realtime`):**
   - Mint tokens with standard Supabase claims (`role: 'authenticated'`, `aud: 'authenticated'`, `sub: pc_id`, `iat`, `exp`) plus custom `{ scope: 'signal_readonly', pc_id }` claims, and ensure `ALTER PUBLICATION supabase_realtime ADD TABLE public.pc_signals;` is part of the initial SQL migration. *(Note: Sign with HS256 `SUPABASE_JWT_SECRET`, or match your Supabase project's asymmetric signing key if asymmetric JWTs are enabled.)*
   - `realtime.emitSignal(pcId, category)` atomically increments only the matching counter (`session_ver`, `config_ver`, or `command_ver`) so back-to-back updates across categories never overwrite each other.
+  - **Owner Broadcast (`realtime.publishOwnerSignal`):** After committed mutations affecting PCs, accounts, shop settings, or sales, dispatch a thin (~120B, zero-PII) refetch signal to private topic `shop:<shop_id>` via Next.js `after()` (with `try/catch` fire-and-forget fallback for standalone `tsx` test scripts, `AbortSignal.timeout(4000)`, non-fatal error handling, and dual-mode `sb_secret_` vs legacy `eyJ` bearer signing).
 - **Member Pause, Top-Up, Offline Logout, Brownout & Expiry Reconciliation (Strict `ends_at` Math):**
   - Never compute remaining member balance via `now() - started_at` (which breaks on pauses and mid-session top-ups). Always derive strictly from `ends_at` (while `active`) or frozen `session.remaining_seconds` (while `paused`):
     - On `active` session start: `ends_at = now() + balance_seconds`, `segment_started_at = now()`.
@@ -45,15 +46,17 @@ Refer to [10 — Shared Libs, Guards & Route Mapping](../10-shared-libs-and-guar
 ---
 
 ## 2. MVP Server `.env` Variables & Default Seeded Shop
-All server configuration lives in `.env` with zero hardcoded secrets:
-- `SUPABASE_URL` — Supabase project URL (also derives `realtime_url` returned on PC handshake).
-- `SUPABASE_ANON_KEY` — Public anon key (returned on PC handshake for Realtime WS join, strictly constrained by `pc_signals` RLS).
-- `SUPABASE_SERVICE_ROLE_KEY` — Server-only DB key used exclusively inside Next.js API routes after `auth` / `pcAuth` checks.
-- `SUPABASE_JWT_SECRET` — Signs short-lived RAM-only `signal_readonly` PC Realtime JWTs (`jwt.mintPcSignalToken`).
+All server configuration lives in `.env` with zero hardcoded secrets (see [11 — Scaffolding, Repo Layout & Build Guide](../11-scaffolding-and-repo-guide.md) for the complete `.env.example` and Drizzle/PGlite dual-driver setup):
+- `USE_PGLITE` & `DATABASE_URL` — Leave `DATABASE_URL` unset (or set `USE_PGLITE=true`) for embedded zero-Docker PGlite in local dev/CI; set `DATABASE_URL` to Supabase's IPv4 Transaction Pooler (`:6543`) in staging/Vercel prod (`prepare: false, max_pipeline: 1`).
+- `REALTIME_ENABLED` — Feature gate (`false` in local PGlite/CI tests; `true` when connected to live Supabase Realtime).
+- `SUPABASE_URL` — Supabase project URL (derives `realtime_url` for PC handshake and HTTP Broadcast endpoint).
+- `SUPABASE_ANON_KEY` — Public anon key (returned on PC handshake and used by Web/Expo Realtime WS clients with `persistSession: false`).
+- `SUPABASE_SERVICE_ROLE_KEY` — Server-only key (`sb_secret_...` or legacy `eyJ...`) used for Supabase HTTP Broadcast publishing.
+- `SUPABASE_JWT_SECRET` — Signs short-lived RAM-only `signal_readonly` PC Realtime JWTs (`jwt.mintPcSignalToken`) and Owner Broadcast JWTs (`jwt.mintOwnerRealtimeToken`).
 - `OWNER_USERNAME` & `OWNER_PASSWORD` — Single-owner MVP credentials checked by `POST /api/owner/login`.
 - `OWNER_JWT_SECRET` — Signs Owner Bearer JWTs (`auth.verifyOwner`).
 - `SERVER_ENCRYPTION_KEY` — 32-byte key (AES-256-GCM) used to encrypt `pcs.offline_otp_secret_enc` and temporary `pc_pairing_tokens.plain_device_secret_enc` at rest.
-- **Seeded Shop:** Initial SQL migration/seed idempotently creates 1 default `shops` row (`plan_tier = 'free'`, `max_active_pcs = 1`, starter rate presets) bound to MVP `.env` login.
+- **Seeded Shop:** `apps/web/db/seed.ts` idempotently creates 1 default `shops` row (`plan_tier = 'free'`, `max_active_pcs = 1`, starter rate presets) bound to MVP `.env` login.
 
 ---
 

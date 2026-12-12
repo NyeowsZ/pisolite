@@ -14,6 +14,7 @@
   - `MEMBER_ACTIVE_ELSEWHERE` (`409`) — Member already active on another PC (`meta: { active_pc_id, active_pc_label, source_offline }`)
   - `INVALID_STATE` (`409`) — Invalid transition (e.g., granting guest time on a member/maintenance PC, or transferring an offline/empty session)
   - `RATE_LIMITED` (`429`) — Temporary brute-force throttle on login / auth endpoints
+  - `SERVICE_UNAVAILABLE` (`503`) — Optional Realtime Broadcast disabled or unconfigured (`REALTIME_ENABLED !== 'true'`)
 
 ---
 
@@ -24,6 +25,9 @@
   - Body: `{ username, password }`.
   - Validates against server `.env` (`OWNER_USERNAME`, `OWNER_PASSWORD`) with simple IP/username brute-force throttling (`429 RATE_LIMITED`) and returns a signed `{ token: <owner_jwt> }` bound to the seeded shop.
   - *(Note — Deferred: Multi-tenant Supabase Auth signup + `POST /api/owner/shop` first-run onboarding will drop cleanly into `auth` later without changing downstream routes.)*
+- **`POST /api/owner/realtime/token`**
+  - Requires valid Owner JWT and verifies the authenticated `shop_id` still exists in `shops` (`401 UNAUTHORIZED` if missing); guards with 4-var Realtime feature gate (`REALTIME_ENABLED === 'true'` + `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` — returns `503 SERVICE_UNAVAILABLE` if disabled/unconfigured so Web/Expo cleanly fall back to polling).
+  - Returns `{ token, channel: "shop:<shop_id>", expires_at }` carrying `{ role: 'authenticated', aud: 'authenticated', sub: shop_id, user_role: 'OWNER', shop_id }` (6h TTL).
 
 ### Shop & Settings
 - **`GET /api/owner/shop`**
@@ -120,13 +124,13 @@
     5. **Reboot vs. Wi-Fi Reconnect Check:**
        - If `boot_id != pcs.last_boot_id` (genuine OS/service reboot = brownout): expire all prior pending `pc_commands`, clear any stale active/paused session on this PC using **`effective_end = now()`** (`new_balance = status === 'active' ? max(0, floor(ends_at - now())) : session.remaining_seconds` — preserves all remaining balance after `now()` while eliminating the Admin + Deep Freeze firewall-blocking infinite playtime exploit), and update `pcs.last_boot_id = boot_id`. *(Note: `pcs.is_maintenance = true` **persists across reboots** so Windows Updates, game installs, and Deep Freeze thawing survive restarts seamlessly.)*
        - If `boot_id == pcs.last_boot_id` (same boot reconnecting after a brief ISP/Wi-Fi drop): **preserves the active session** cleanly so the paying customer is never kicked mid-game.
-  - Returns `{ realtime_url, realtime_anon_key, realtime_token, realtime_ttl_seconds, pc_id, signal_versions: { session_ver, config_ver, command_ver }, snapshot: { session, config, commands } }`.
+  - Returns `{ realtime_url, realtime_anon_key, realtime_token, realtime_ttl_seconds, pc_id, signal_versions: { session_ver, config_ver, command_ver }, snapshot: { session, config, commands } }` *(when `REALTIME_ENABLED !== 'true'`, returns `200 OK` with `realtime_url: null, realtime_anon_key: null, realtime_token: null, realtime_ttl_seconds: 0`, and Go skips opening the Phoenix WS and relies on the 30s heartbeat catch-all)*.
 - **`POST /api/pc/selftest`**
   - Increments `pc_signals.config_ver` for this `pc_id` so the `.exe` installer confirms Realtime WebSocket delivery + HTTPS pull before engaging its first lock.
 - **`POST /api/pc/heartbeat`**
   - Body: `{ local_state, active_session_id?, refresh_token?: boolean }` *(Go sets `refresh_token: true` once >75% of `realtime_ttl_seconds` has elapsed so stateless Vercel knows when to mint a fresh RAM token)*.
   - Runs lazy expiry settlement; if this PC's `last_heartbeat_at` lease was already expired (`>90s` ago or null), acquires `FOR UPDATE` on `shops` and re-runs `slotCap.enforceCap` (`403 SLOT_CAP_REACHED` if full); otherwise fast-path refreshes `last_heartbeat_at = now()` and persists `pcs.last_local_state = local_state`.
-  - Returns `{ ok: true, signal_versions: { session_ver, config_ver, command_ver }, realtime_token? }` *(30s catch-all version check alongside optional RAM token renewal)*.
+  - Returns `{ ok: true, signal_versions: { session_ver, config_ver, command_ver }, realtime_token? }` *(omits `realtime_token` when `REALTIME_ENABLED !== 'true'`; 30s catch-all version check alongside optional RAM token renewal)*.
 - **`POST /api/pc/maintenance/exit`**
   - Called by Go when the owner clicks **Lock PC Now** locally during remote maintenance (`started_by = 'remote'`).
   - Clears `pcs.is_maintenance = false`, logs `time_logs` (`session_type = 'maintenance'`) from `maintenance_started_at` -> `now()`, clears `maintenance_started_at`, and bumps `session_ver`.

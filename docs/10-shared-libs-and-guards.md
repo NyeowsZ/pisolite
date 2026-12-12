@@ -19,7 +19,8 @@
 
 ### 3. `jwt` *(In-Memory Read-Only Realtime Token Minter)*
 - **a. `mintPcSignalToken(pcId)`** — Signs a Supabase-compatible JWT carrying `{ role: 'authenticated', aud: 'authenticated', sub: pcId, iat, exp, pc_id: pcId, scope: 'signal_readonly' }` for `pc_signals` RLS (with `pc_signals` added to `supabase_realtime` publication).
-- **b. `ttl`** — Short-lived (e.g., `15–60 min`), held strictly in RAM on the Go service and renewed automatically (never written to disk -> Deep Freeze safe).
+- **b. `mintOwnerRealtimeToken(shopId)`** — Signs a shop-scoped Supabase Realtime Broadcast JWT carrying `{ role: 'authenticated', aud: 'authenticated', sub: shopId, iat, exp, user_role: 'OWNER', shop_id: shopId }` for private channel `shop:<shop_id>` (6h TTL; gated by `REALTIME_ENABLED=true`).
+- **c. `ttl`** — Short-lived for PCs (e.g., `15–60 min`), held strictly in RAM on the Go service and renewed automatically (never written to disk -> Deep Freeze safe).
 
 ### 4. `slotCap` *(Concurrent Active-Slot Enforcement)*
 - **a. `zombieTimeoutSec`** — `60–90s` missed-heartbeat threshold before an unplugged/crashed PC releases its slot.
@@ -29,6 +30,7 @@
 ### 5. `realtime` *(Read-Only Signal Emitter)*
 - **a. `emitSignal(pcId, category)`** — Atomically increments `pc_signals.session_ver`, `config_ver`, or `command_ver` (plus `updated_at`) so Supabase Realtime pushes a tiny read-only ping with zero lost-update races.
 - **b. `emitMany(pcIds, category)`** — Emits to multiple PCs at once (e.g., source + target PC during a transfer).
+- **c. `publishOwnerSignal(shopId, payload)`** — Dispatches a thin (~120B, zero-PII) refetch signal to private Broadcast topic `shop:<shop_id>` via Supabase HTTP Broadcast inside Next.js `after()` (non-fatal, standalone script fallback, supports both `sb_secret_` and legacy `eyJ` keys).
 
 ### 6. `accountGuard` *(`isBanned` & Member Auth)*
 - **a. `verifyMember(shopId, username, pin)`** — Validates customer username + `pin_hash` scoped to the shop.
@@ -60,23 +62,24 @@
 
 | Route Group (`09-routes-and-schema.md`) | Primary Guards | Shared Libs Used |
 |---|---|---|
-| `GET / PATCH /api/owner/shop` | `auth` (`isAuth`, `role`) | `realtime.emitMany` *(on config change)* |
-| `POST /api/owner/pcs/link` | `auth` (`isAuth`, `role`) | `slotCap` *(warn)*, `offlineOtp.generateSecret` |
-| `GET / PATCH / DELETE /api/owner/pcs/*` | `auth` (`isAuth`, `assertOwnership`) | `realtime.emitSignal` *(unlink)*, `offlineOtp` *(decrypt on `/offline-secrets`)* |
-| `POST /api/owner/pcs/:pcId/time` | `auth` (`isAuth`, `assertOwnership`) | `sessionEngine.grantGuestTime`, `ledger.recordSale`, `realtime.emitSignal` |
-| `POST /api/owner/pcs/:pcId/pause \| kick` | `auth` (`isAuth`, `assertOwnership`) | `sessionEngine`, `ledger.recordUsage`, `realtime.emitSignal` |
-| `POST /api/owner/pcs/:pcId/transfer` | `auth` (`isAuth`, `assertOwnership`) | `sessionEngine.transferSession`, `realtime.emitMany` |
-| `POST /api/owner/pcs/:pcId/maintenance` | `auth` (`isAuth`, `assertOwnership`) | `sessionEngine.setMaintenance`, `ledger.recordUsage`, `realtime.emitSignal` (`session`) |
+| `POST /api/owner/realtime/token` | `auth` (`isAuth`, `role`) | `jwt.mintOwnerRealtimeToken` *(503 if Realtime disabled)* |
+| `GET / PATCH /api/owner/shop` | `auth` (`isAuth`, `role`) | `realtime.emitMany` *(on config change)*, `realtime.publishOwnerSignal` |
+| `POST /api/owner/pcs/link` | `auth` (`isAuth`, `role`) | `slotCap` *(warn)*, `offlineOtp.generateSecret`, `realtime.publishOwnerSignal` |
+| `GET / PATCH / DELETE /api/owner/pcs/*` | `auth` (`isAuth`, `assertOwnership`) | `realtime.emitSignal` *(unlink)*, `offlineOtp` *(decrypt on `/offline-secrets`)*, `realtime.publishOwnerSignal` *(on PATCH/DELETE)* |
+| `POST /api/owner/pcs/:pcId/time` | `auth` (`isAuth`, `assertOwnership`) | `sessionEngine.grantGuestTime`, `ledger.recordSale`, `realtime.emitSignal`, `realtime.publishOwnerSignal` |
+| `POST /api/owner/pcs/:pcId/pause \| kick` | `auth` (`isAuth`, `assertOwnership`) | `sessionEngine`, `ledger.recordUsage`, `realtime.emitSignal`, `realtime.publishOwnerSignal` |
+| `POST /api/owner/pcs/:pcId/transfer` | `auth` (`isAuth`, `assertOwnership`) | `sessionEngine.transferSession`, `realtime.emitMany`, `realtime.publishOwnerSignal` |
+| `POST /api/owner/pcs/:pcId/maintenance` | `auth` (`isAuth`, `assertOwnership`) | `sessionEngine.setMaintenance`, `ledger.recordUsage`, `realtime.emitSignal` (`session`), `realtime.publishOwnerSignal` |
 | `POST /api/owner/pcs/:pcId/command` | `auth` (`isAuth`, `assertOwnership`) | `realtime.emitSignal` (`command`) |
-| `POST /api/owner/offline-grants/sync` | `auth` (`isAuth`, `assertOwnership`) | `ledger.recordSale` *(idempotent, `created_at = granted_at`)* |
+| `POST /api/owner/offline-grants/sync` | `auth` (`isAuth`, `assertOwnership`) | `ledger.recordSale` *(idempotent, `created_at = granted_at`)*, `realtime.publishOwnerSignal` |
 | `GET /api/owner/sales \| usage` | `auth` (`isAuth`, `role`) | `sessionEngine.settleExpiredSessions`, `ledger` *(read queries)* |
-| `GET / POST / PATCH /api/owner/accounts*` | `auth` (`isAuth`, `assertOwnership`) | `sessionEngine.settleExpiredSessions`, `ledger.recordSale` *(top-up)*, `sessionEngine.endSession` *(on ban)*, `realtime.emitSignal` |
-| `POST / GET /api/pc/pair/*` | *(Unauthenticated; `X-Claim-Secret` on status)* | `offlineOtp.generateSecret` *(on link)* |
-| `POST /api/pc/handshake` | `pcAuth` (`verifyDevice`, `isLinked`) | `sessionEngine.settleExpiredSessions`, `slotCap.enforceCap` (`FOR UPDATE`), `sessionEngine.clearBrownoutSession`, `jwt.mintPcSignalToken` |
+| `GET / POST / PATCH /api/owner/accounts*` | `auth` (`isAuth`, `assertOwnership`) | `sessionEngine.settleExpiredSessions`, `ledger.recordSale` *(top-up)*, `sessionEngine.endSession` *(on ban)*, `realtime.emitSignal`, `realtime.publishOwnerSignal` *(on POST/PATCH)* |
+| `POST /api/pc/pair/*` | *(Unauthenticated; `X-Claim-Secret` on status)* | `offlineOtp.generateSecret` *(on link)* |
+| `POST /api/pc/handshake` | `pcAuth` (`verifyDevice`, `isLinked`) | `sessionEngine.settleExpiredSessions`, `slotCap.enforceCap` (`FOR UPDATE`), `sessionEngine.clearBrownoutSession`, `jwt.mintPcSignalToken`, `realtime.publishOwnerSignal` |
 | `POST /api/pc/selftest` | `pcAuth` (`verifyDevice`, `isLinked`) | `realtime.emitSignal` (`config` self-test ping) |
-| `POST /api/pc/heartbeat` | `pcAuth` (`verifyDevice`, `isLinked`) | `sessionEngine.settleExpiredSessions`, `slotCap.enforceCap` *(on expired lease)* |
-| `POST /api/pc/maintenance/exit` | `pcAuth` (`verifyDevice`, `isLinked`) | `sessionEngine.setMaintenance(false)`, `ledger.recordUsage`, `realtime.emitSignal` |
+| `POST /api/pc/heartbeat` | `pcAuth` (`verifyDevice`, `isLinked`) | `sessionEngine.settleExpiredSessions`, `slotCap.enforceCap` *(on expired lease)*, `realtime.publishOwnerSignal` *(on `local_state` or expiry change)* |
+| `POST /api/pc/maintenance/exit` | `pcAuth` (`verifyDevice`, `isLinked`) | `sessionEngine.setMaintenance(false)`, `ledger.recordUsage`, `realtime.emitSignal`, `realtime.publishOwnerSignal` |
 | `GET /api/pc/session \| config \| commands` | `pcAuth` (`verifyDevice`, `isLinked`) | `sessionEngine.settleExpiredSessions` *(on `/session`)* |
 | `POST /api/pc/commands/:id/ack` | `pcAuth` (`verifyDevice`, `isLinked`) | *(Marks command acked)* |
-| `POST /api/pc/member/login \| transfer-confirm` | `pcAuth` (`verifyDevice`, `isLinked`) | `accountGuard` (`verifyMember`, `isBanned`, `checkConcurrency`), `sessionEngine`, `realtime.emitMany` |
-| `POST /api/pc/member/logout \| change-pin` | `pcAuth` (`verifyDevice`, `isLinked`) | `accountGuard`, `sessionEngine.endSession`, `ledger.recordUsage` |
+| `POST /api/pc/member/login \| transfer-confirm` | `pcAuth` (`verifyDevice`, `isLinked`) | `accountGuard` (`verifyMember`, `isBanned`, `checkConcurrency`), `sessionEngine`, `realtime.emitMany`, `realtime.publishOwnerSignal` |
+| `POST /api/pc/member/logout \| change-pin` | `pcAuth` (`verifyDevice`, `isLinked`) | `accountGuard`, `sessionEngine.endSession`, `ledger.recordUsage`, `realtime.publishOwnerSignal` *(on logout)* |

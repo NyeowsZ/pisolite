@@ -113,10 +113,14 @@
 
 ---
 
-## 2. Row-Level Security (RLS) Boundary
-- **Default Posture:** RLS enabled with **DENY ALL** for `anon` and direct client roles on every business table (`shops`, `pcs`, `pc_pairing_tokens`, `sessions`, `customer_accounts`, `sales_ledger`, `time_logs`, `pc_commands`, `auth_rate_limits`). All reads/writes go through Next.js HTTPS routes using the server-side service role after `auth` or `pcAuth` verification.
-- **Single Explicit RLS Exception (`pc_signals`):**
-  - SQL migration must include `ALTER PUBLICATION supabase_realtime ADD TABLE public.pc_signals;`.
+## 2. Row-Level Security (RLS) Boundary & Supabase-Only SQL Isolation
+- **SQL Isolation (`apps/web/db/supabase/`):** Because local dev & CI run on embedded `@electric-sql/pglite` (which has no `auth.*` or `realtime.*` schemas), all RLS policies and `ALTER PUBLICATION` statements live strictly under `apps/web/db/supabase/*.sql` (never inside Drizzle `db/migrations/`). See [11 — Scaffolding, Repo Layout & Build Guide](../11-scaffolding-and-repo-guide.md).
+- **Default Posture:** RLS enabled with **DENY ALL** for `anon` and direct client roles on all **10** public tables (all 9 business tables — `shops`, `pcs`, `pc_pairing_tokens`, `sessions`, `customer_accounts`, `sales_ledger`, `time_logs`, `pc_commands`, `auth_rate_limits` — **plus** `public.pc_signals`). All reads/writes go through Next.js HTTPS routes using server-side Postgres access after `auth` or `pcAuth` verification.
+- **Explicit RLS Exception 1 — PC Signals (`public.pc_signals`):**
+  - SQL file (`01-rls-and-pc-signals.sql`) must enable RLS on `public.pc_signals` and run `ALTER PUBLICATION supabase_realtime ADD TABLE public.pc_signals;`.
   - PC Realtime JWT includes standard Supabase claims (`role = 'authenticated'`, `aud = 'authenticated'`, `sub = <pc_id>`, `iat`, `exp`) plus custom claims `scope = 'signal_readonly'` and `pc_id`. *(Note: Use legacy HS256 `SUPABASE_JWT_SECRET` or configure matching signing key if the Supabase project uses newer asymmetric JWT signing keys.)*
-  - `SELECT` allowed **only** when `role = 'authenticated'` AND `jwt.scope = 'signal_readonly'` AND `pc_signals.pc_id = jwt.pc_id`.
+  - `SELECT` allowed **only** via `initPlan` text comparison `(SELECT auth.jwt() ->> 'scope') = 'signal_readonly' AND pc_id::text = (SELECT auth.jwt() ->> 'pc_id')` (safe against Owner JWTs that also carry `role = 'authenticated'` without `pc_id`).
   - `INSERT` / `UPDATE` / `DELETE` denied for PC JWTs (server-only writes via `realtime.emitSignal`).
+- **Explicit RLS Exception 2 — Owner Dashboard Broadcast (`realtime.messages`):**
+  - SQL file (`02-realtime-messages-rls.sql`) enables RLS on `realtime.messages` and grants `SELECT TO authenticated` **only** when `(SELECT auth.jwt() ->> 'user_role') = 'OWNER'` AND `(SELECT realtime.topic()) = 'shop:' || (SELECT auth.jwt() ->> 'shop_id')`.
+  - Server publishes thin (~120B) refetch signals with `private: true` over `/realtime/v1/api/broadcast` after DB commits; Owner clients never publish to `realtime.messages`.

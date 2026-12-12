@@ -15,6 +15,7 @@ Living planning documentation for **PisoLite** — a cloud-managed computer rent
 - [08 — MVP Build Roadmap](./08-mvp-build-roadmap.md) *(drafted)*
 - [09 — API Routes & Data Schema](./09-routes-and-schema.md) *(drafted)*
 - [10 — Shared Libs, Guards & Route Mapping](./10-shared-libs-and-guards.md) *(drafted)*
+- [11 — Scaffolding, Repo Layout & Build Guide](./11-scaffolding-and-repo-guide.md) *(drafted)*
 
 ## Subsystem Build Specs
 - [Server Spec (`docs/server/`)](./server/README.md) *(drafted — Next.js + Supabase + RLS)*
