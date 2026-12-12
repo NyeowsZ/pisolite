@@ -151,12 +151,25 @@ func (c *Coordinator) Transition(newMode string, data map[string]any) {
 }
 
 // HandleOfflineUnlock verifies TOTP, Challenge-Response, or Recovery Password offline.
+// If the PC is not paired yet (no credentials), it unlocks immediately so the owner can fix network/setup.
 func (c *Coordinator) HandleOfflineUnlock(method, code, challengeCode string) map[string]any {
 	c.mu.Lock()
 	secret := c.Credentials.OfflineOTPSecret
+	pcID := c.Credentials.PCID
 	recHash := c.CachedConfig.RecoveryPasswordHash
 	pcLabel := c.CachedConfig.PCLabel
 	c.mu.Unlock()
+
+	if pcID == "" && secret == "" && !c.Store.HasCredentials() {
+		c.mu.Lock()
+		c.unlockedVia = "unpaired"
+		c.mu.Unlock()
+		c.Transition(ModeOfflineUnlocked, map[string]any{
+			"pc_label":     "Unpaired PC",
+			"unlocked_via": "unpaired",
+		})
+		return map[string]any{"ok": true}
+	}
 
 	var err error
 	switch method {
@@ -211,6 +224,13 @@ func (c *Coordinator) HandleLocalLockNow(ctx context.Context, cloudClient *cloud
 	}
 	if mode == ModeMaintenance && startedBy == "remote" && online && cloudClient != nil {
 		_ = cloudClient.MaintenanceExit(ctx)
+	}
+	c.mu.Lock()
+	unpaired := c.Credentials.PCID == "" && c.Credentials.OfflineOTPSecret == "" && !c.Store.HasCredentials()
+	c.mu.Unlock()
+	if unpaired {
+		c.Transition(ModePairing, map[string]any{})
+		return map[string]any{"ok": true}
 	}
 	c.TransitionLockedScreen(false)
 	return map[string]any{"ok": true}

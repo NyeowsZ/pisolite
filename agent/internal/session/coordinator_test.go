@@ -84,3 +84,26 @@ func TestCoordinatorCountdownExpiryTriggersGrace(t *testing.T) {
 		t.Fatal("expected grace timer active after natural expiry")
 	}
 }
+
+func TestCoordinatorUnpairedOfflineUnlockAndLockNow(t *testing.T) {
+	coord := NewCoordinator(config.NewStore(t.TempDir()))
+	coord.Transition(ModePairing, map[string]any{})
+
+	// Unpaired PC (no credentials) unlocks immediately without TOTP
+	res := coord.HandleOfflineUnlock("unpaired", "", "")
+	if res["ok"] != true {
+		t.Fatalf("expected ok=true for unpaired offline unlock, got %+v", res)
+	}
+	if coord.Snapshot().Mode != ModeOfflineUnlocked {
+		t.Fatalf("expected OFFLINE_UNLOCKED, got %s", coord.Snapshot().Mode)
+	}
+
+	// Locking an unpaired PC returns to PAIRING (not Member Login LOCKED)
+	lockRes := coord.HandleLocalLockNow(context.Background(), nil)
+	if lockRes["ok"] != true {
+		t.Fatalf("expected ok=true for lock now, got %+v", lockRes)
+	}
+	if coord.Snapshot().Mode != ModePairing {
+		t.Fatalf("expected PAIRING after locking unpaired PC, got %s", coord.Snapshot().Mode)
+	}
+}

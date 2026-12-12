@@ -921,7 +921,16 @@ export default function App() {
         <span>PisoLite PC Agent</span>
         <button
           type="button"
-          onClick={() => setShowOfflineModal(true)}
+          onClick={() => {
+            if (mode === "PAIRING" && cfg && cfg.port > 0) {
+              void ipcFetch(cfg, "/ipc/offline-unlock", {
+                method: "POST",
+                body: { method: "unpaired", code: "" },
+              });
+            } else {
+              setShowOfflineModal(true);
+            }
+          }}
           className="inline-flex items-center gap-1.5 text-text-secondary hover:text-text-primary"
         >
           <KeyRound className="w-3.5 h-3.5" />
