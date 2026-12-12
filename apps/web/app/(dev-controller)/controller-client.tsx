@@ -233,9 +233,9 @@ export function DevControllerClient() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <img
-                src="/logo.png"
+                src="/logo.svg"
                 alt="PisoLite"
-                className="h-9 w-9 rounded-lg border border-border object-cover"
+                className="h-9 w-9 shrink-0"
               />
               <h1 className="text-xl font-semibold tracking-tight text-foreground">
                 PisoLite
@@ -309,9 +309,9 @@ export function DevControllerClient() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
             <img
-              src="/logo.png"
+              src="/logo.svg"
               alt="PisoLite"
-              className="h-9 w-9 rounded-lg border border-border object-cover"
+              className="h-9 w-9 shrink-0"
             />
             <div>
               <h1 className="text-lg font-semibold tracking-tight">
