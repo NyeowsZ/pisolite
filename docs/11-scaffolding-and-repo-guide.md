@@ -260,7 +260,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_or_anon_jwt
 - [x] 5a. Implement shared libs under `apps/web/lib/` (`http`, `crypto`, `jwt`, `auth`, `pc-auth`, `rate-limit`, `realtime`, `slot-cap`, `ledger`, `account-guard`, `session-engine`, `db-errors`) + unit/PGlite engine tests.
 - [x] 5b. Implement all `/api/owner/*` + `/api/pc/*` Route Handlers + in-process `test:api` integration suite.
 - [x] 6. Build the Dev Web Controller UI under `apps/web/app/(dev-controller)/` using `DESIGN_CONTEXT.md` tokens + `apps/web/scripts/mock-pc.ts`.
-- [ ] 7. Pass the 8-point `mock-pc.ts` verification gate against live Supabase (`test:api` in-process PGlite suite already passing).
+- [x] 7. Pass in-process `test:api` suite and live Supabase verification (`:6543` migrate/seed, `01-rls-and-pc-signals.sql`, 13-step `curl` smoke test, and live `pc_signals` RLS + HTTP Broadcast WebSocket).
 
 ### Phase 2 — Go Windows Agent & Tauri 2 Display UI
 1. Initialize `agent/go.mod` and package skeleton matching `docs/local/go/README.md`.
