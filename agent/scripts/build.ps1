@@ -65,6 +65,15 @@ Write-Host "  Found UI binary: $UiExe"
 Copy-Item -Force $UiExe (Join-Path $EmbedDir "pisolite-ui.exe")
 
 Write-Host "[5/5] Building Single-File Installer (PisoLite-Setup.exe)..."
+$SetupDir = Join-Path $AgentDir "cmd\setup"
+$SysoFile = Join-Path $SetupDir "rsrc_windows_amd64.syso"
+$IconFile = Join-Path $SetupDir "icon.ico"
+$ManifestFile = Join-Path $SetupDir "setup.exe.manifest"
+if ((Test-Path $IconFile) -and (Test-Path $ManifestFile)) {
+  Write-Host "  Embedding Windows icon + UAC requireAdministrator manifest..."
+  & $GoExe run github.com/akavel/rsrc@latest -ico $IconFile -manifest $ManifestFile -arch amd64 -o $SysoFile
+  if ($LASTEXITCODE -ne 0) { Pop-Location; throw "rsrc icon/manifest embedding failed" }
+}
 & $GoExe build -tags release_embed -ldflags="-H=windowsgui $LdFlags" -o (Join-Path $DistDir "PisoLite-Setup.exe") ./cmd/setup
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "PisoLite-Setup.exe build failed" }
 Pop-Location

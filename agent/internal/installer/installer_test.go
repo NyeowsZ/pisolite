@@ -71,3 +71,27 @@ func TestRunPreFlightBlockingAndDryRun(t *testing.T) {
 		t.Fatalf("expected dry-run pre-flight to pass, got %+v", repPass.Checks)
 	}
 }
+
+func TestRollbackCleanInstallRemovesExtractedBinaries(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "PisoLite")
+	if err := ExtractBinaries(dir, []byte("agent-bin"), []byte("ui-bin")); err != nil {
+		t.Fatalf("ExtractBinaries failed: %v", err)
+	}
+	RollbackCleanInstall(false, dir)
+	if _, err := os.Stat(filepath.Join(dir, "pisolite-agent.exe")); !os.IsNotExist(err) {
+		t.Fatalf("expected pisolite-agent.exe removed on rollback, got err=%v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "pisolite-ui.exe")); !os.IsNotExist(err) {
+		t.Fatalf("expected pisolite-ui.exe removed on rollback, got err=%v", err)
+	}
+}
+
+func TestUninstallSafeModeRejectsNormalBoot(t *testing.T) {
+	if IsSafeMode() {
+		t.Skip("running in Windows Safe Mode")
+	}
+	err := UninstallSafeMode(t.TempDir(), t.TempDir(), nil)
+	if err == nil {
+		t.Fatal("expected UninstallSafeMode to fail when not booted in Safe Mode")
+	}
+}

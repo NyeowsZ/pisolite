@@ -78,12 +78,8 @@ func main() {
 		}
 	}
 
-	if rep.ExistingSvc {
-		fmt.Println("[1/5] Stopping existing PisoLite service and processes...")
-		installer.StopExistingProcesses()
-	} else {
-		fmt.Println("[1/5] Preparing clean install...")
-	}
+	fmt.Println("[1/5] Stopping any running PisoLite service or processes...")
+	installer.StopExistingProcesses()
 
 	if !rep.WebView2OK {
 		fmt.Println("[2/5] Installing Microsoft Edge WebView2 Runtime...")
@@ -101,17 +97,17 @@ func main() {
 
 	fmt.Println("[4/5] Registering PisoLite Windows Service & Apps/Features entry...")
 	if err := installer.RegisterService(config.DefaultInstallDir); err != nil {
-		installer.RollbackCleanInstall(rep.ExistingSvc)
+		installer.RollbackCleanInstall(rep.ExistingSvc, config.DefaultInstallDir)
 		log.Fatalf("Installation aborted (rolled back): %v", err)
 	}
 	if err := installer.RegisterUninstallEntry(config.DefaultInstallDir); err != nil {
-		installer.RollbackCleanInstall(rep.ExistingSvc)
+		installer.RollbackCleanInstall(rep.ExistingSvc, config.DefaultInstallDir)
 		log.Fatalf("Installation aborted (rolled back): %v", err)
 	}
 
 	fmt.Println("[5/5] Starting PisoLite Windows Service...")
 	if err := installer.StartService(); err != nil {
-		installer.RollbackCleanInstall(rep.ExistingSvc)
+		installer.RollbackCleanInstall(rep.ExistingSvc, config.DefaultInstallDir)
 		log.Fatalf("Service failed to start (rolled back): %v", err)
 	}
 

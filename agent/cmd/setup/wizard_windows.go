@@ -592,11 +592,13 @@ func (w *wizardState) startInstall() {
 		}()
 
 		postProg(10)
-		if rep.ExistingSvc {
-			postLog("[1/5] Stopping existing PisoLite service and processes...")
-			installer.StopExistingProcesses()
-		} else {
-			postLog("[1/5] Preparing clean install...")
+		postLog("[1/5] Stopping any running PisoLite service or processes...")
+		installer.StopExistingProcesses()
+
+		if freeBytes, err := installer.FreeDiskSpaceBytes(installDir); err == nil && freeBytes < 200*1024*1024 {
+			postLog(fmt.Sprintf("ERROR: Insufficient disk space on %s (%d MB free, need at least 200 MB).", installDir, freeBytes/(1024*1024)))
+			procPostMessageW.Call(w.hwnd, wmInstallDone, 0, 0)
+			return
 		}
 
 		postProg(25)
@@ -623,7 +625,7 @@ func (w *wizardState) startInstall() {
 		if doService {
 			postLog("[4/5] Registering PisoLite Windows Service...")
 			if err := installer.RegisterService(installDir); err != nil {
-				installer.RollbackCleanInstall(rep.ExistingSvc)
+				installer.RollbackCleanInstall(rep.ExistingSvc, installDir)
 				postLog("ERROR (rolled back): " + err.Error())
 				procPostMessageW.Call(w.hwnd, wmInstallDone, 0, 0)
 				return
@@ -633,7 +635,7 @@ func (w *wizardState) startInstall() {
 		}
 		if doUninst {
 			if err := installer.RegisterUninstallEntry(installDir); err != nil {
-				installer.RollbackCleanInstall(rep.ExistingSvc)
+				installer.RollbackCleanInstall(rep.ExistingSvc, installDir)
 				postLog("ERROR (rolled back): " + err.Error())
 				procPostMessageW.Call(w.hwnd, wmInstallDone, 0, 0)
 				return
@@ -644,7 +646,7 @@ func (w *wizardState) startInstall() {
 		if doService && doStartSvc {
 			postLog("[5/5] Starting PisoLite Windows Service...")
 			if err := installer.StartService(); err != nil {
-				installer.RollbackCleanInstall(rep.ExistingSvc)
+				installer.RollbackCleanInstall(rep.ExistingSvc, installDir)
 				postLog("ERROR (rolled back): " + err.Error())
 				procPostMessageW.Call(w.hwnd, wmInstallDone, 0, 0)
 				return
