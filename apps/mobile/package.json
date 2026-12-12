@@ -9,7 +9,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test lib/__tests__/storage.test.ts lib/__tests__/offline-store.test.ts lib/__tests__/jwt.test.ts lib/__tests__/api-url.test.ts lib/__tests__/api-client.test.ts lib/__tests__/realtime-client.test.ts"
+    "test": "node --import tsx --test lib/__tests__/storage.test.ts lib/__tests__/offline-store.test.ts lib/__tests__/jwt.test.ts lib/__tests__/api-url.test.ts lib/__tests__/api-client.test.ts lib/__tests__/realtime-client.test.ts lib/__tests__/offline-codes.test.ts lib/__tests__/auth-session.test.ts"
   },
   "dependencies": {
     "@pisolite/shared": "workspace:*",
