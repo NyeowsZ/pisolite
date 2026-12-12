@@ -22,13 +22,14 @@ type SyncEngine struct {
 	APIBaseURL string
 	BootID     string
 
-	mu          sync.Mutex
-	client      *cloud.Client
-	rtCancel    context.CancelFunc
-	rtListener  *realtime.Listener
-	rtIssuedAt  time.Time
-	rtTTLSec    int
-	selftestSig chan struct{}
+	mu           sync.Mutex
+	client       *cloud.Client
+	onlineCancel context.CancelFunc
+	rtCancel     context.CancelFunc
+	rtListener   *realtime.Listener
+	rtIssuedAt   time.Time
+	rtTTLSec     int
+	selftestSig  chan struct{}
 }
 
 func randomUUIDv4() string {
@@ -244,11 +245,21 @@ func (s *SyncEngine) newAuthenticatedClient(creds config.Credentials) *cloud.Cli
 		_ = s.Coord.Store.DeleteCredentials()
 		s.Coord.Countdown.Stop()
 		s.Coord.Transition(ModePairing, map[string]any{})
+		s.cancelOnlineLifecycle()
 	}
 	s.mu.Lock()
 	s.client = c
 	s.mu.Unlock()
 	return c
+}
+
+func (s *SyncEngine) cancelOnlineLifecycle() {
+	s.mu.Lock()
+	if s.onlineCancel != nil {
+		s.onlineCancel()
+		s.onlineCancel = nil
+	}
+	s.mu.Unlock()
 }
 
 func (s *SyncEngine) stopRealtime() {
@@ -290,13 +301,19 @@ func (s *SyncEngine) startRealtime(ctx context.Context, pcID string, hs cloud.Ha
 }
 
 func (s *SyncEngine) runOnlineLifecycle(ctx context.Context, creds config.Credentials) {
+	onlineCtx, cancel := context.WithCancel(ctx)
+	s.mu.Lock()
+	s.onlineCancel = cancel
+	s.mu.Unlock()
+	defer s.cancelOnlineLifecycle()
+
 	c := s.newAuthenticatedClient(creds)
 	backoffs := []time.Duration{5 * time.Second, 10 * time.Second, 20 * time.Second, 30 * time.Second}
 	attempt := 0
 
 	var hs cloud.HandshakeResponse
 	for {
-		if ctx.Err() != nil || !s.Coord.Store.HasCredentials() {
+		if onlineCtx.Err() != nil || !s.Coord.Store.HasCredentials() {
 			return
 		}
 		s.Coord.mu.Lock()
@@ -305,7 +322,7 @@ func (s *SyncEngine) runOnlineLifecycle(ctx context.Context, creds config.Creden
 		s.Coord.mu.Unlock()
 
 		var err error
-		hs, err = c.Handshake(ctx, cloud.HandshakeRequest{
+		hs, err = c.Handshake(onlineCtx, cloud.HandshakeRequest{
 			BootID:              s.BootID,
 			LocalState:          localState,
 			PendingMemberLogout: pending,
@@ -335,15 +352,15 @@ func (s *SyncEngine) runOnlineLifecycle(ctx context.Context, creds config.Creden
 		wait := backoffs[min(attempt, len(backoffs)-1)]
 		attempt++
 		select {
-		case <-ctx.Done():
+		case <-onlineCtx.Done():
 			return
 		case <-time.After(wait):
 		}
 	}
 
 	s.applySessionSnapshot(hs.IsMaintenance, hs.Session)
-	_ = s.pullConfig(ctx, c)
-	s.startRealtime(ctx, creds.PCID, hs, nil)
+	_ = s.pullConfig(onlineCtx, c)
+	s.startRealtime(onlineCtx, creds.PCID, hs, nil)
 	defer s.stopRealtime()
 
 	hbTicker := time.NewTicker(30 * time.Second)
@@ -351,7 +368,7 @@ func (s *SyncEngine) runOnlineLifecycle(ctx context.Context, creds config.Creden
 
 	for {
 		select {
-		case <-ctx.Done():
+		case <-onlineCtx.Done():
 			return
 		case <-hbTicker.C:
 			if !s.Coord.Store.HasCredentials() {
@@ -365,7 +382,7 @@ func (s *SyncEngine) runOnlineLifecycle(ctx context.Context, creds config.Creden
 
 			if pending != nil {
 				rem := pending.RemainingSeconds
-				if err := c.MemberLogout(ctx, &rem); err == nil {
+				if err := c.MemberLogout(onlineCtx, &rem); err == nil {
 					s.Coord.mu.Lock()
 					s.Coord.PendingMemberLogout = nil
 					s.Coord.mu.Unlock()
@@ -377,7 +394,7 @@ func (s *SyncEngine) runOnlineLifecycle(ctx context.Context, creds config.Creden
 			needRefresh := s.rtTTLSec > 0 && time.Since(s.rtIssuedAt) > time.Duration(s.rtTTLSec*3/4)*time.Second
 			s.mu.Unlock()
 
-			hbRes, err := c.Heartbeat(ctx, cloud.HeartbeatRequest{
+			hbRes, err := c.Heartbeat(onlineCtx, cloud.HeartbeatRequest{
 				LocalState:   localState,
 				RefreshToken: needRefresh,
 			})
@@ -401,7 +418,7 @@ func (s *SyncEngine) runOnlineLifecycle(ctx context.Context, creds config.Creden
 				}
 				s.mu.Unlock()
 			}
-			s.reconcileSignals(ctx, hbRes.SignalVersions)
+			s.reconcileSignals(onlineCtx, hbRes.SignalVersions)
 		}
 	}
 }

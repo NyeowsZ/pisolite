@@ -101,6 +101,15 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, extr
 		apiErr := &APIError{StatusCode: resp.StatusCode}
 		_ = json.Unmarshal(raw, apiErr)
 		if apiErr.Code == "" {
+			var wrapped struct {
+				Error *APIError `json:"error"`
+			}
+			if err := json.Unmarshal(raw, &wrapped); err == nil && wrapped.Error != nil {
+				wrapped.Error.StatusCode = resp.StatusCode
+				apiErr = wrapped.Error
+			}
+		}
+		if apiErr.Code == "" {
 			apiErr.Code = http.StatusText(resp.StatusCode)
 		}
 		if errors.Is(apiErr, ErrDeviceUnlinked) && c.OnUnlinked != nil {

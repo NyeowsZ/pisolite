@@ -64,3 +64,28 @@ func TestCloudClientHandshakeAndGlobalErrors(t *testing.T) {
 		t.Fatal("expected OnUnlinked callback to fire")
 	}
 }
+
+func TestCloudClientNestedErrorEnvelopeUnlinked(t *testing.T) {
+	unlinkedTriggered := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error": map[string]any{
+				"code":    "DEVICE_UNLINKED",
+				"message": "This PC has been unlinked",
+			},
+		})
+	}))
+	defer srv.Close()
+
+	c := NewClient(srv.URL, "pc-1", "sec-1")
+	c.OnUnlinked = func() { unlinkedTriggered = true }
+
+	_, err := c.GetCommands(context.Background())
+	if !errors.Is(err, ErrDeviceUnlinked) {
+		t.Fatalf("expected ErrDeviceUnlinked for nested error envelope, got %v", err)
+	}
+	if !unlinkedTriggered {
+		t.Fatal("expected OnUnlinked callback to fire for nested error envelope")
+	}
+}
