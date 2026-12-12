@@ -2,7 +2,9 @@ package session
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
+	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -29,11 +31,19 @@ type SyncEngine struct {
 	selftestSig chan struct{}
 }
 
+func randomUUIDv4() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
 func NewSyncEngine(coord *Coordinator, apiBaseURL string) *SyncEngine {
 	return &SyncEngine{
 		Coord:       coord,
 		APIBaseURL:  apiBaseURL,
-		BootID:      RandomHex(16),
+		BootID:      randomUUIDv4(),
 		selftestSig: make(chan struct{}, 1),
 	}
 }
@@ -120,7 +130,7 @@ func (s *SyncEngine) runPairing(ctx context.Context) error {
 			if err != nil {
 				continue
 			}
-			if st.Status == "claimed" && st.PCID != "" && st.DeviceSecret != "" {
+			if (st.Status == "linked" || st.Status == "claimed") && st.PCID != "" && st.DeviceSecret != "" {
 				creds := config.Credentials{
 					PCID:             st.PCID,
 					DeviceSecret:     st.DeviceSecret,
@@ -182,7 +192,7 @@ func (s *SyncEngine) RunSelfTest(ctx context.Context) bool {
 
 	// 2. Live Handshake
 	c := s.newAuthenticatedClient(creds)
-	hs, err := c.Handshake(ctx, cloud.HandshakeRequest{BootID: s.BootID})
+	hs, err := c.Handshake(ctx, cloud.HandshakeRequest{BootID: s.BootID, LocalState: "selftest"})
 	if err != nil {
 		return fail(1, err.Error())
 	}
@@ -316,6 +326,7 @@ func (s *SyncEngine) runOnlineLifecycle(ctx context.Context, creds config.Creden
 			time.Sleep(30 * time.Second)
 			continue
 		}
+		log.Printf("handshake failed (attempt %d): %v", attempt+1, err)
 
 		s.Coord.mu.Lock()
 		s.Coord.isOnline = false
@@ -397,12 +408,28 @@ func (s *SyncEngine) runOnlineLifecycle(ctx context.Context, creds config.Creden
 
 func (s *SyncEngine) localStateStringLocked() string {
 	switch s.Coord.mode {
-	case ModeOfflineUnlocked:
-		return "offline_unlocked"
+	case ModePairing:
+		return "pairing"
+	case ModeSelfTest:
+		return "selftest"
+	case ModeLocked:
+		return "locked"
+	case ModeActiveGuest:
+		return "active_guest"
+	case ModeActiveMember:
+		return "active_member"
+	case ModePaused:
+		return "paused"
 	case ModeMaintenance:
 		return "maintenance"
+	case ModeOfflineUnlocked:
+		return "offline_unlocked"
+	case ModeSlotBlocked:
+		return "slot_blocked"
+	case ModeErrorUnlocked:
+		return "error_unlocked"
 	default:
-		return ""
+		return "locked"
 	}
 }
 

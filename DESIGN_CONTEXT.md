@@ -9,7 +9,13 @@
   - **Owner App (Phone / Dev Web)**: Dual-mode with **Light / System default** for legibility in bright neighborhood shops, with a persistent Dark mode toggle.
   - **PC Agent (Tauri 2 Lockscreen, ActionBar & Dialogs)**: **Dark default** (`<html class="dark">`) to prevent eye strain on gaming monitors and blend cleanly over custom shop wallpapers.
 - **Color Discipline**: Strict 60-30-10 distribution. Never introduce one-off hex codes; always use semantic Tailwind utility classes (`bg-background`, `bg-surface`, `bg-primary`, etc.).
-- **Visual Hygiene**: Solid surfaces (no heavy gradient backgrounds, except subtle scrim overlays behind custom lockscreen wallpapers). No emojis in code or UI (use clean SVG icons with `1.5px` or `2px` stroke).
+- **Visual Hygiene**:
+  - **Flat solid surfaces** for all interactive UI (sidebars, modals, forms, buttons, segmented tabs) — **never** use gradient buttons, decorative pill badges ("Customer Access"), redundant labels, or AI-slop jargon.
+  - **PC Lockscreen Canvas**: Uses a deep dark purple neon radial/linear gradient (`#07050f` → `#120926` with subtle violet/fuchsia radial glows) when no custom shop wallpaper is set, or a dark scrim over the shop wallpaper.
+  - **No highlighted colored borders at rest**: Avoid `border-primary`, `border-destructive`, `border-warning`, or `border-info` on resting cards, modals, or buttons. Use subtle neutral borders (`border-white/10` / `border-border`) and surface contrast. Reserve `focus:border-primary` strictly for actively focused inputs.
+  - **No emojis** in code or UI (use Heroicons `@heroicons/react/24/outline` in `apps/web` or Lucide icons in `apps/pc-ui`, and Nano Banana PNG/ICO brand assets — never hand-coded SVG logos).
+  - **Autofill disabled on shared PCs**: All PC Agent forms and inputs must set `autoComplete="off"` (or `autoComplete="new-password"` on PIN fields), `autoCorrect="off"`, `autoCapitalize="none"`, and `spellCheck={false}`.
+  - **Transitions & Loading Feedback**: Use smooth `180–200ms` enter transitions (`animate-fade-in`, `animate-scale-in`) on modals/overlays and explicit spinner (`Loader2 animate-spin`) + disabled in-flight guards on every async action.
 - **Clean Status Pills**: Status pills are text-only rounded badges (`rounded-full`) without leading dot circles.
 - **Corner Radii**: Cards, Modals & Sheets: `rounded-card` (`16px`) | Inputs & Standard Buttons: `rounded-input` (`12px`) | Tags & Status Pills: `rounded-full`.
 - **Borders & Elevation**: Hairline `1px` subtle borders (`border-border`). Shadows are diffused and ambient (`shadow-sm` or `shadow-md`), never harsh drop-shadows.
@@ -219,6 +225,14 @@
 - **Segmented Tab (Active / Inactive)**:
   - Active: `flex-1 py-1.5 rounded-lg text-xs font-medium text-foreground bg-surface shadow-xs transition-all`
   - Inactive: `flex-1 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground transition-all`
+- **Floating Inline-Label Input (PC Lockscreen Login)**:
+  - Input: `peer w-full rounded-xl border border-white/10 bg-bg-base px-4 pt-6 pb-2.5 text-base text-text-primary focus:outline-none focus:border-brand-primary disabled:opacity-50 transition-colors` (with `placeholder=" "`, `autoComplete="off"` / `new-password`, `spellCheck={false}`)
+  - Label: `pointer-events-none absolute left-4 top-2 text-xs font-medium text-text-secondary transition-all duration-150 peer-placeholder-shown:top-4 peer-placeholder-shown:text-sm peer-placeholder-shown:font-normal peer-placeholder-shown:text-text-muted peer-focus:top-2 peer-focus:text-xs peer-focus:font-medium peer-focus:text-brand-primary`
+- **PC Lockscreen (`LOCKED`) Split Layout**:
+  - **Left Half**: Shop name, PC label (no redundant "Online" badge), and a **cardless vertical Rates list** (`divide-y divide-white/10`, duration left, `font-mono tabular-nums` peso price right).
+  - **Right Half Sidebar**: Full-height flat `bg-bg-surface` panel (`border-l border-white/8`) with **Member Login** title, concise description, floating inline-label Username & PIN inputs, flat primary `Log In` button with loading spinner, brief guest counter note, and minimal `Offline Unlock` footer action.
+- **PC Pairing (`PAIRING`) Horizontal Layout**:
+  - 2-column card: **Left** = heading, short instruction, and `font-mono tabular-nums` pairing code; **Right** = scannable `PairingQRCode` (`qrcode`, black-on-white with quiet zone).
 - **PC ActionBar Dock (Tauri Window 2)**:
   `h-full w-full bg-surface-elevated border-l border-border p-3 flex flex-col justify-between select-none`
 - **Owner App Quick-Grant Preset Button**:
@@ -262,4 +276,6 @@ function toggleTheme() {
 3. **NO leading dot circles in status pills**: Keep status badges clean and text-only (`px-2.5 py-0.5 rounded-full`).
 4. **NO mixed corner radii**: Adhere to `rounded-input` (`12px`) for controls and `rounded-card` (`16px`) for containers.
 5. **NO raw unstyled outlines**: Always apply `focus-visible:ring-2 focus-visible:ring-ring`.
-6. **NO emojis**: Use clean SVG icons (`1.5px` or `2px` stroke) or concise text labels.
+6. **NO emojis or hand-coded SVG logos**: Use Heroicons (`apps/web`) / Lucide (`apps/pc-ui`) and generated Nano Banana PNG/ICO brand assets.
+7. **NO highlighted colored borders at rest**: Keep resting borders neutral (`border-white/10` / `border-border`); only highlight `focus:border-primary` on active inputs.
+8. **NO gradient buttons or decorative jargon**: Keep all buttons, sidebars, and modals flat solid surfaces; reserve the purple neon dark gradient strictly for the PC Lockscreen background canvas.

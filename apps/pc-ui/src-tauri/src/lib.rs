@@ -1,5 +1,11 @@
 use serde::Serialize;
-use tauri::{AppHandle, Manager, WindowEvent};
+use tauri::{AppHandle, LogicalSize, Manager, Size, WindowEvent};
+
+fn is_dev_window() -> bool {
+    std::env::var("PISOLITE_DEV_WINDOW")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+}
 
 #[derive(Serialize)]
 struct IpcConfig {
@@ -19,10 +25,16 @@ fn get_ipc_config() -> IpcConfig {
 
 #[tauri::command]
 fn sync_windows_for_mode(app: AppHandle, locked: bool) {
+    let dev_window = is_dev_window();
     if let Some(lock_win) = app.get_webview_window("lockscreen") {
         if locked {
-            let _ = lock_win.set_fullscreen(true);
-            let _ = lock_win.set_always_on_top(true);
+            if dev_window {
+                let _ = lock_win.set_fullscreen(false);
+                let _ = lock_win.set_always_on_top(false);
+            } else {
+                let _ = lock_win.set_fullscreen(true);
+                let _ = lock_win.set_always_on_top(true);
+            }
             let _ = lock_win.show();
             let _ = lock_win.set_focus();
         } else {
@@ -60,6 +72,20 @@ fn exit_app(app: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            if is_dev_window() {
+                if let Some(lock_win) = app.get_webview_window("lockscreen") {
+                    let _ = lock_win.set_fullscreen(false);
+                    let _ = lock_win.set_always_on_top(false);
+                    let _ = lock_win.set_decorations(true);
+                    let _ = lock_win.set_resizable(true);
+                    let _ = lock_win.set_skip_taskbar(false);
+                    let _ = lock_win.set_size(Size::Logical(LogicalSize::new(1280.0, 720.0)));
+                    let _ = lock_win.center();
+                }
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_ipc_config,
             sync_windows_for_mode,
@@ -68,6 +94,12 @@ pub fn run() {
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
+                if is_dev_window() {
+                    if window.label() == "lockscreen" {
+                        window.app_handle().exit(0);
+                    }
+                    return;
+                }
                 api.prevent_close();
                 if window.label() == "dialog" {
                     let _ = window.hide();

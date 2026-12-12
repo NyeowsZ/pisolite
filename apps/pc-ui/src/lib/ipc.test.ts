@@ -4,6 +4,7 @@ import {
   buildWallpaperUrl,
   buildWSUrl,
   formatCountdown,
+  formatErrorMessage,
   isLockscreenMode,
 } from "./ipc";
 
@@ -39,5 +40,28 @@ describe("pc-ui ipc helpers", () => {
     assert.equal(isLockscreenMode("MAINTENANCE"), false);
     assert.equal(isLockscreenMode("OFFLINE_UNLOCKED"), false);
     assert.equal(isLockscreenMode("ERROR_UNLOCKED"), false);
+  });
+
+  it("normalizes lowercase, prefixed, and coded error messages into sentence case", () => {
+    assert.equal(
+      formatErrorMessage("invalid username or pin"),
+      "Invalid username or PIN",
+    );
+    assert.equal(
+      formatErrorMessage("api error 401 (Unauthorized): invalid totp code"),
+      "Invalid TOTP code",
+    );
+    assert.equal(
+      formatErrorMessage("", "INVALID_CREDENTIALS"),
+      "Invalid username or PIN.",
+    );
+    assert.equal(
+      formatErrorMessage("SESSION_NOT_FOUND"),
+      "Session not found",
+    );
+    assert.equal(
+      formatErrorMessage("", "", "Login failed."),
+      "Login failed.",
+    );
   });
 });

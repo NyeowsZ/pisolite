@@ -53,7 +53,10 @@ func runService() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	uiToken := session.RandomHex(32)
+	uiToken := os.Getenv("PISOLITE_IPC_TOKEN")
+	if uiToken == "" {
+		uiToken = session.RandomHex(32)
+	}
 	helperToken := session.RandomHex(32)
 
 	ipcSrv := ipc.NewServer(uiToken, helperToken, ipc.ActionHandlers{

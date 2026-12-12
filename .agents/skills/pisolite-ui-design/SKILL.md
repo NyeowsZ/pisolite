@@ -26,18 +26,24 @@ Before creating or modifying any UI screen, component, stylesheet, or layout in 
      - `Paused` / `Offline Unlocked` -> `warning`
      - `Maintenance` / `Pairing` -> `info`
      - `Offline` / `Banned` / `Error` / `Low Time (<= 1 min)` -> `destructive`
-5. **Geometry, Elevation & Hygiene**:
+5. **Geometry, Elevation, Borders & Hygiene**:
    - Radii: `rounded-card` (`16px`) for cards/modals/sheets, `rounded-input` (`12px`) for buttons/inputs, `rounded-full` for pills.
-   - Borders & Shadows: Hairline `1px` `border-border` with subtle ambient `shadow-sm` / `shadow-md`. No heavy gradient backgrounds (only subtle dark scrims over custom lockscreen wallpapers).
-   - **No emojis** anywhere in UI or code — use crisp `1.5px`–`2px` SVG icons or concise text labels.
-6. **Surface-Specific Ergonomics**:
+   - **Flat Surfaces & Neutral Borders**: Keep all sidebars, modals, forms, and buttons flat solid surfaces — **no gradient buttons, no decorative pill badges/jargon, no highlighted colored borders at rest** (`border-primary` / `border-status-*`). Use subtle neutral borders (`border-white/10`, `border-white/8`) or flat segmented fills (`bg-bg-base` + `bg-bg-subtle`); show `focus:border-primary` only when an input is focused.
+   - **PC Lockscreen Canvas**: Deep purple neon dark gradient strictly on the background canvas when no custom wallpaper is set.
+   - **No emojis or hand-coded SVG logos**: Use Heroicons (`@heroicons/react/24/outline`) in `apps/web`, Lucide icons in `apps/pc-ui`, and Nano Banana PNG/ICO brand assets.
+6. **Surface-Specific Ergonomics & Feedback**:
    - **Owner App**: Minimum `44px` (`min-h-[44px]`) touch targets on quick-grant preset buttons and primary controls; clear separation between Cash Sales (`sales_ledger`) and Time Usage (`time_logs`).
-   - **PC Agent (Tauri 2)**: Apply `select-none` on non-input lockscreen/actionbar surfaces; preserve `alwaysOnTop: false` on `actionbar` and crisp red pulse animation on low-time alerts.
+   - **PC Agent (Tauri 2)**:
+     - `LOCKED` screen uses a split layout: **left** = shop name, PC label (no "Online" badge), and cardless vertical **Rates** list (`divide-y divide-white/10`); **right** = flat **Member Login** sidebar with animated floating inline-label inputs (`px-4 pt-6 pb-2.5 text-base rounded-xl`), autofill disabled (`autoComplete="off"` / `new-password`, `spellCheck={false}`), and minimal `Offline Unlock` footer.
+     - `PAIRING` screen uses a 2-column horizontal layout: **left** = header, description, pairing code; **right** = scannable `PairingQRCode`.
+     - Apply `select-none` on non-input surfaces, smooth `180–200ms` enter transitions (`animate-fade-in`, `animate-scale-in`), and explicit loading spinners (`Loader2 animate-spin`) + disabled in-flight guards on every async action.
+     - Support `PISOLITE_DEV_WINDOW=1` for safe windowed local testing while keeping production fullscreen + `alwaysOnTop`.
 
 ## Pre-Ship UI Checklist
 
 - [ ] All colors use semantic tokens from `DESIGN_CONTEXT.md` (zero arbitrary hex values).
 - [ ] All timers, peso amounts, and TOTP codes use `font-mono tabular-nums`.
 - [ ] Status pills are text-only (no leading dot circles) and match the 6-state mapping.
-- [ ] All interactive controls have `focus-visible:ring-2 focus-visible:ring-ring` and tactile `active:scale-[0.98]` feedback.
+- [ ] All interactive controls have smooth transitions, explicit loading spinners on async actions, and `focus:border-primary` (no highlighted colored borders at rest).
+- [ ] All PC Agent forms/inputs disable autofill (`autoComplete="off"` / `new-password`, `spellCheck={false}`).
 - [ ] Verified in both Light mode (Owner App) and Dark mode (PC Agent / Owner Dark).

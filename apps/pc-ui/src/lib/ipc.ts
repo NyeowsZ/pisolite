@@ -78,6 +78,56 @@ export async function ipcFetch<T extends IPCActionResult = IPCActionResult>(
   return (await res.json()) as T;
 }
 
+const ERROR_CODE_LABELS: Record<string, string> = {
+  INVALID_CREDENTIALS: "Invalid username or PIN.",
+  INVALID_CODE: "Invalid or expired code.",
+  RATE_LIMITED: "Too many attempts. Please wait a moment and try again.",
+  ACCOUNT_BANNED: "This account has been suspended by the shop owner.",
+  INSUFFICIENT_BALANCE: "Your account has no remaining time balance.",
+  NETWORK_ERROR: "Unable to reach the server. Please check your connection.",
+  INTERNAL_ERROR: "Something went wrong. Please try again.",
+};
+
+/**
+ * Normalizes raw lowercase/technical agent & API error strings into clean sentence-case UI copy.
+ */
+export function formatErrorMessage(
+  message?: string | null,
+  code?: string | null,
+  fallback = "Something went wrong. Please try again.",
+): string {
+  const rawCode = (code ?? "").trim().toUpperCase();
+  let text = (message ?? "").trim();
+
+  // Strip technical prefixes like "api error 401 (Unauthorized): "
+  text = text.replace(/^api error \d+\s*\([^)]*\):\s*/i, "").trim();
+
+  if (!text) {
+    const mapped = rawCode ? ERROR_CODE_LABELS[rawCode] : undefined;
+    if (mapped) {
+      return mapped;
+    }
+    if (rawCode) {
+      text = rawCode.toLowerCase().replace(/_/g, " ");
+    } else {
+      return fallback;
+    }
+  } else if (/^[A-Z0-9_]+$/.test(text)) {
+    const mapped = ERROR_CODE_LABELS[text];
+    if (mapped) {
+      return mapped;
+    }
+    text = text.toLowerCase().replace(/_/g, " ");
+  }
+
+  // Capitalize first letter and preserve acronyms like PIN / TOTP / PC
+  const normalized = text.charAt(0).toUpperCase() + text.slice(1);
+  return normalized
+    .replace(/\bpin\b/gi, "PIN")
+    .replace(/\btotp\b/gi, "TOTP")
+    .replace(/\bpc\b/gi, "PC");
+}
+
 /**
  * Plays a short offline-safe low-time audio alert using Web Audio API.
  */
