@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "skills": {
+    "design-context-generator": {
+      "source": "NyeowsZ/skills",
+      "sourceType": "github",
+      "skillPath": "design-context-generator/SKILL.md",
+      "computedHash": "43c1dbbd03e13e8a708404c189f312970a8133b7668c5bda143c9c2747a2ac55"
+    },
+    "drizzle-pglite-supabase-dual-db": {
+      "source": "NyeowsZ/skills",
+      "sourceType": "github",
+      "skillPath": "drizzle-pglite-supabase-dual-db/SKILL.md",
+      "computedHash": "494cc6b9f7801dc558a3d637a9f115020f8b68c61322075dd848c45f8f8625b1"
+    },
+    "expo-mobile-auth-mpin-and-resilience": {
+      "source": "NyeowsZ/skills",
+      "sourceType": "github",
+      "skillPath": "expo-mobile-auth-mpin-and-resilience/SKILL.md",
+      "computedHash": "15b1e3d53cb64eb1da8127f899770b123293a518a33152a9383b23bb8e5f0982"
+    },
+    "expo-qr-scanner-and-pass-export": {
+      "source": "NyeowsZ/skills",
+      "sourceType": "github",
+      "skillPath": "expo-qr-scanner-and-pass-export/SKILL.md",
+      "computedHash": "d8dce6cbd540ef91d5c0d6ad182e19925b7b7cae6b813f9fbfa572a691c23ee8"
+    },
+    "nextjs-inprocess-route-testing": {
+      "source": "NyeowsZ/skills",
+      "sourceType": "github",
+      "skillPath": "nextjs-inprocess-route-testing/SKILL.md",
+      "computedHash": "e5b06a773650c53d58699b61e0beb7ab8269f1c11613be211851c6fe9e3054f3"
+    },
+    "nextjs-supabase-realtime-broadcast": {
+      "source": "NyeowsZ/skills",
+      "sourceType": "github",
+      "skillPath": "nextjs-supabase-realtime-broadcast/SKILL.md",
+      "computedHash": "50fbf294d98ad77145fa620a284cba864da311c737d80d7bc5535f1e2656bcc0"
+    },
+    "rn-keyboard-and-gesture-surfaces": {
+      "source": "NyeowsZ/skills",
+      "sourceType": "github",
+      "skillPath": "rn-keyboard-and-gesture-surfaces/SKILL.md",
+      "computedHash": "0d718b07d5a3d3d32b869295e2da17a97172f587bc4d68c4c598c524917646e8"
+    },
+    "rn-supabase-realtime-query-sync": {
+      "source": "NyeowsZ/skills",
+      "sourceType": "github",
+      "skillPath": "rn-supabase-realtime-query-sync/SKILL.md",
+      "computedHash": "b86aaf068b4b63f22e8ab476559b8038a26a50602cd1858a5c84a815a9f4a1a7"
+    }
+  }
+}
