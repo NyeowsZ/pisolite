@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../lib/auth-context";
 import {
@@ -30,10 +30,11 @@ type GeneratorMode = "totp" | "challenge";
 
 export default function OfflineCodeGeneratorScreen() {
   const router = useRouter();
+  const { pcId: initialPcId } = useLocalSearchParams<{ pcId?: string }>();
   const { status, shop, offlineSecrets, hasCachedOfflineSecret } = useAuth();
 
   const [selectedPcId, setSelectedPcId] = useState<string>(
-    offlineSecrets[0]?.pc_id ?? "",
+    initialPcId || offlineSecrets[0]?.pc_id || "",
   );
   const [mode, setMode] = useState<GeneratorMode>("totp");
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -53,12 +54,19 @@ export default function OfflineCodeGeneratorScreen() {
   const [isQueueingGrant, setIsQueueingGrant] = useState(false);
   const grantLockRef = useRef(false);
 
-  // Keep selectedPcId synced when offlineSecrets loads
+  // Keep selectedPcId synced when offlineSecrets loads or route param changes
   useEffect(() => {
+    if (
+      initialPcId &&
+      offlineSecrets.some((pc) => pc.pc_id === initialPcId)
+    ) {
+      setSelectedPcId(initialPcId);
+      return;
+    }
     if (!selectedPcId && offlineSecrets.length > 0) {
       setSelectedPcId(offlineSecrets[0]!.pc_id);
     }
-  }, [offlineSecrets, selectedPcId]);
+  }, [initialPcId, offlineSecrets, selectedPcId]);
 
   const selectedPc = useMemo(
     () =>

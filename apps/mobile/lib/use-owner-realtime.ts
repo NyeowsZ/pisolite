@@ -28,9 +28,9 @@ export const ADAPTIVE_POLL_ERROR_BACKOFF_MS = 15_000;
 export function resolveAdaptiveRefetchInterval(
   isRealtimeSubscribed: boolean,
   baseMs: number,
-): false | ((query: Query) => number) {
+): false | ((query: { state: { status: string } }) => number) {
   if (isRealtimeSubscribed) return false;
-  return (query: Query) =>
+  return (query: { state: { status: string } }) =>
     query.state.status === "error"
       ? Math.max(baseMs, ADAPTIVE_POLL_ERROR_BACKOFF_MS)
       : baseMs;

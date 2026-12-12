@@ -1,24 +1,20 @@
 import "../global.css";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "../lib/auth-context";
+import {
+  createOwnerQueryClient,
+  setupQueryFocusManager,
+} from "../lib/use-owner-realtime";
 
 export default function RootLayout() {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            retry: 1,
-            staleTime: 15_000,
-          },
-        },
-      }),
-  );
+  const [queryClient] = useState(() => createOwnerQueryClient());
+
+  useEffect(() => setupQueryFocusManager(), []);
 
   return (
     <SafeAreaProvider>
