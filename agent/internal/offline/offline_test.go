@@ -1,6 +1,9 @@
 package offline
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -113,5 +116,47 @@ func TestVerifierBruteForceThrottleAndRecovery(t *testing.T) {
 	now = now.Add(31 * time.Second)
 	if err := v.VerifyRecoveryPassword(string(hash), "super-secret-recovery"); err != nil {
 		t.Fatalf("expected recovery password to succeed after cooldown, got %v", err)
+	}
+}
+
+func TestSharedInteropVectorsParity(t *testing.T) {
+	type interopVector struct {
+		Name                      string `json:"name"`
+		SecretHex                 string `json:"secret_hex"`
+		UnixSec                   int64  `json:"unix_sec"`
+		Challenge                 string `json:"challenge"`
+		ExpectedTOTP              string `json:"expected_totp"`
+		ExpectedChallengeResponse string `json:"expected_challenge_response"`
+	}
+
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "packages", "shared", "test-vectors", "offline-otp-vectors.json"))
+	if err != nil {
+		t.Fatalf("failed to read shared interop vectors: %v", err)
+	}
+	var vectors []interopVector
+	if err := json.Unmarshal(raw, &vectors); err != nil {
+		t.Fatalf("failed to parse interop vectors: %v", err)
+	}
+	if len(vectors) < 3 {
+		t.Fatalf("expected at least 3 interop vectors, got %d", len(vectors))
+	}
+
+	for _, v := range vectors {
+		t.Run(v.Name, func(t *testing.T) {
+			gotTOTP, err := GenerateTOTP(v.SecretHex, v.UnixSec)
+			if err != nil {
+				t.Fatalf("GenerateTOTP failed: %v", err)
+			}
+			if gotTOTP != v.ExpectedTOTP {
+				t.Fatalf("TOTP mismatch for %s: got %s, want %s", v.Name, gotTOTP, v.ExpectedTOTP)
+			}
+			gotChal, err := GenerateChallengeResponse(v.SecretHex, v.Challenge)
+			if err != nil {
+				t.Fatalf("GenerateChallengeResponse failed: %v", err)
+			}
+			if gotChal != v.ExpectedChallengeResponse {
+				t.Fatalf("Challenge mismatch for %s: got %s, want %s", v.Name, gotChal, v.ExpectedChallengeResponse)
+			}
+		})
 	}
 }

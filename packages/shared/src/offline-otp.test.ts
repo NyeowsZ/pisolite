@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import {
   generateChallengeResponse,
@@ -7,6 +9,15 @@ import {
   verifyChallengeResponse,
   verifyOfflineTotp,
 } from "./offline-otp";
+
+interface InteropVector {
+  name: string;
+  secret_hex: string;
+  unix_sec: number;
+  challenge: string;
+  expected_totp: string;
+  expected_challenge_response: string;
+}
 
 const TEST_SECRET =
   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -54,5 +65,26 @@ describe("offline-otp (pure-JS HMAC-SHA256)", () => {
     assert.equal(verifyChallengeResponse(TEST_SECRET, "a7k9", respUpper), true);
     assert.equal(verifyChallengeResponse(TEST_SECRET, "B7K9", respUpper), false);
     assert.equal(verifyChallengeResponse(TEST_SECRET, "", respUpper), false);
+  });
+
+  it("matches pinned cross-language JSON interop vectors", () => {
+    const vectorPath = path.resolve(
+      import.meta.dirname,
+      "../test-vectors/offline-otp-vectors.json",
+    );
+    const vectors = JSON.parse(fs.readFileSync(vectorPath, "utf8")) as InteropVector[];
+    assert.ok(vectors.length >= 3);
+    for (const v of vectors) {
+      assert.equal(
+        generateOfflineTotp(v.secret_hex, v.unix_sec),
+        v.expected_totp,
+        `TOTP mismatch for ${v.name}`,
+      );
+      assert.equal(
+        generateChallengeResponse(v.secret_hex, v.challenge),
+        v.expected_challenge_response,
+        `Challenge mismatch for ${v.name}`,
+      );
+    }
   });
 });

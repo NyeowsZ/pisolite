@@ -1,0 +1,26 @@
+[
+  {
+    "name": "epoch-2023-std",
+    "secret_hex": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "unix_sec": 1700000000,
+    "challenge": "A7K9",
+    "expected_totp": "565364",
+    "expected_challenge_response": "047109"
+  },
+  {
+    "name": "epoch-2026-alt",
+    "secret_hex": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+    "unix_sec": 1797100000,
+    "challenge": "Z9P2",
+    "expected_totp": "164082",
+    "expected_challenge_response": "742207"
+  },
+  {
+    "name": "zero-bucket-edge",
+    "secret_hex": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "unix_sec": 60,
+    "challenge": "2345",
+    "expected_totp": "689886",
+    "expected_challenge_response": "182163"
+  }
+]

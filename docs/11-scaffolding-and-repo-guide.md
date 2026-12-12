@@ -269,9 +269,9 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_or_anon_jwt
 - [ ] 4. Build `PisoLite-Setup.exe` via `agent/scripts/build.ps1` and pass the Windows 10/11 Admin + Deep Freeze verification gate.
 
 ### Phase 3 — Offline Resilience & Customer Accounts
-1. Verify `packages/shared/src/offline-otp.ts` <-> `agent/internal/offline` interop vectors (`pnpm test:shared` + `go test ./...`).
-2. Wire offline TOTP/Challenge-Response + recovery-password flows, offline member logout queueing (`pending_member_logout`), and phone/web Offline Grant Queue (`POST /api/owner/offline-grants/sync`).
-3. Verify ISP-disconnect and dual-PC member transfer/ban gates.
+- [x] 1. Verify `packages/shared/src/offline-otp.ts` <-> `agent/internal/offline` interop vectors (`pnpm test:shared` + `go test ./...`).
+- [x] 2. Wire offline TOTP/Challenge-Response + recovery-password flows, offline member logout queueing (`pending_member_logout`), and phone/web Offline Grant Queue (`POST /api/owner/offline-grants/sync`).
+- [x] 3. Verify ISP-disconnect and dual-PC member transfer/ban gates.
 
 ### Phase 4 — Production Owner Android APK (`apps/mobile`)
 1. Scaffold `apps/mobile` with Expo SDK 52+, Expo Router, NativeWind v5 (reusing `DESIGN_CONTEXT.md` tokens), TanStack Query v5, `expo-secure-store`, `expo-camera`, and monorepo `metro.config.js`.
