@@ -1,0 +1,21 @@
+{
+  "name": "pisolite",
+  "private": true,
+  "packageManager": "pnpm@10.11.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter web dev",
+    "build:web": "pnpm --filter web build",
+    "db:generate": "pnpm --filter web db:generate",
+    "db:migrate": "pnpm --filter web db:migrate",
+    "db:reset": "pnpm --filter web db:reset",
+    "db:seed": "pnpm --filter web db:seed",
+    "test:api": "pnpm --filter web test:api",
+    "test:shared": "pnpm --filter @pisolite/shared test",
+    "typecheck": "pnpm -r typecheck",
+    "dev:pc-ui": "pnpm --filter pc-ui tauri dev",
+    "dev:mobile": "pnpm --filter mobile start"
+  }
+}
