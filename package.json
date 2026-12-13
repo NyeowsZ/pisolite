@@ -17,5 +17,11 @@
     "typecheck": "pnpm -r typecheck",
     "dev:pc-ui": "pnpm --filter pc-ui tauri dev",
     "dev:mobile": "pnpm --filter mobile start"
+  },
+  "pnpm": {
+    "overrides": {
+      "react": "19.0.0",
+      "react-dom": "19.0.0"
+    }
   }
 }
