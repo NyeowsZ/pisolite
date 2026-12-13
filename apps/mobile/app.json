@@ -6,10 +6,8 @@
     "orientation": "portrait",
     "scheme": "pisolite",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "android": {
       "package": "com.pisolite.owner",
-      "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {

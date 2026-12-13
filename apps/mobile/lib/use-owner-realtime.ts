@@ -182,7 +182,7 @@ export function useOwnerRealtime(
 
   // AppState foreground-only WebSocket lifecycle
   useEffect(() => {
-    let previousState: AppStateStatus = AppState.currentState;
+    let previousState: AppStateStatus = (AppState.currentState as AppStateStatus) ?? "unknown";
 
     const subscription = AppState.addEventListener("change", (nextState: AppStateStatus) => {
       const client = clientRef.current;

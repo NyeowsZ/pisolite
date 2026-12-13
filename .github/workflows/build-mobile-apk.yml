@@ -397,34 +397,14 @@ jobs:
             ccache-${{ runner.os }}-owner-${{ steps.config.outputs.abi_slug }}-${{ hashFiles('pnpm-lock.yaml') }}-
             ccache-${{ runner.os }}-owner-${{ steps.config.outputs.abi_slug }}-
 
-      - name: 9. Configure ccache, Gradle Codegen Order & Accept Android SDK Licenses
+      - name: 9. Configure ccache & Accept Android SDK Licenses
         run: |
-          mkdir -p ~/.gradle/init.d
-
-          # React Native 0.79 / Expo 53: ensure all subprojects' codegen JNI directories
-          # (e.g. react-native-edge-to-edge, react-native-screens) are generated before
-          # :app:configureCMake* runs under parallel --max-workers execution.
-          printf '%s\n' \
-            "gradle.projectsEvaluated {" \
-            "  def codegenTasks = rootProject.subprojects.collect { sub ->" \
-            "    sub.tasks.findByName('generateCodegenArtifactsFromSchema')" \
-            "  }.findAll { it != null }" \
-            "  def appProject = rootProject.findProject(':app')" \
-            "  if (appProject != null && !codegenTasks.isEmpty()) {" \
-            "    appProject.tasks.configureEach { task ->" \
-            "      if (task.name.startsWith('configureCMake')) {" \
-            "        task.dependsOn(codegenTasks)" \
-            "      }" \
-            "    }" \
-            "  }" \
-            "}" > ~/.gradle/init.d/codegen-order.gradle
-
           if [ "${{ needs.prepare.outputs.use_cache }}" = "true" ]; then
             if ! command -v ccache >/dev/null 2>&1; then
               sudo apt-get update -qq
               sudo apt-get install -y -qq ccache
             fi
-            mkdir -p ~/.ccache
+            mkdir -p ~/.ccache ~/.gradle/init.d
             ccache --set-config=max_size=500M
             ccache --set-config=compression=true
             ccache --set-config=pch_external_checksum=true
