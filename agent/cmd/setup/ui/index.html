@@ -27,15 +27,15 @@
             <div data-step-ind="0" class="step-item flex items-center gap-3 px-2.5 py-2 rounded-input transition-colors">
               <span class="step-num w-6 h-6 rounded-full font-mono tabular-nums text-xs font-semibold flex items-center justify-center shrink-0">1</span>
               <div class="min-w-0">
-                <div class="step-label text-xs font-semibold leading-tight">Pre-Flight Check</div>
-                <div class="text-[11px] text-muted-foreground">System requirements</div>
+                <div class="step-label text-xs font-semibold leading-tight">Customize</div>
+                <div class="text-[11px] text-muted-foreground">Server, folder &amp; options</div>
               </div>
             </div>
             <div data-step-ind="1" class="step-item flex items-center gap-3 px-2.5 py-2 rounded-input transition-colors">
               <span class="step-num w-6 h-6 rounded-full font-mono tabular-nums text-xs font-semibold flex items-center justify-center shrink-0">2</span>
               <div class="min-w-0">
-                <div class="step-label text-xs font-semibold leading-tight">Customize</div>
-                <div class="text-[11px] text-muted-foreground">Folder &amp; options</div>
+                <div class="step-label text-xs font-semibold leading-tight">Pre-Flight Check</div>
+                <div class="text-[11px] text-muted-foreground">System requirements</div>
               </div>
             </div>
             <div data-step-ind="2" class="step-item flex items-center gap-3 px-2.5 py-2 rounded-input transition-colors">
@@ -56,33 +56,11 @@
 
       <!-- Right Content Pane -->
       <main class="flex-1 min-w-0 bg-surface p-6 overflow-y-auto flex flex-col">
-        <!-- Step 0: Pre-Flight -->
-        <section id="panel-0" class="step-panel animate-step flex flex-col gap-4 h-full">
-          <div>
-            <h1 class="text-xl font-semibold tracking-tight text-foreground">Pre-Flight System Check</h1>
-            <p class="text-xs text-muted-foreground mt-0.5">Verify that this PC meets all requirements before installing PisoLite.</p>
-          </div>
-
-          <div class="rounded-card border border-border bg-surface overflow-hidden">
-            <div id="checkList" class="divide-y divide-border-subtle">
-              <div class="py-10 flex items-center justify-center gap-2.5 text-xs text-muted-foreground">
-                <span class="w-4 h-4 rounded-full border-2 border-border border-t-primary animate-spin"></span>
-                Running pre-flight checks...
-              </div>
-            </div>
-          </div>
-
-          <label id="freezeBanner" class="hidden items-center gap-2.5 px-3.5 py-3 rounded-input bg-warning/10 border border-border text-xs text-foreground cursor-pointer">
-            <input id="chkFreeze" type="checkbox" class="w-4 h-4 accent-primary shrink-0 cursor-pointer" />
-            <span id="freezeText" class="font-medium">I confirm this PC is currently THAWED before installing.</span>
-          </label>
-        </section>
-
-        <!-- Step 1: Customize -->
-        <section id="panel-1" class="step-panel hidden animate-step flex-col gap-4 h-full">
+        <!-- Step 0: Customize -->
+        <section id="panel-0" class="step-panel animate-step flex flex-col gap-4">
           <div>
             <h1 class="text-xl font-semibold tracking-tight text-foreground">Customize Installation</h1>
-            <p class="text-xs text-muted-foreground mt-0.5">Select the destination folder and Windows service options.</p>
+            <p class="text-xs text-muted-foreground mt-0.5">Configure the server, destination folder, and Windows service options.</p>
           </div>
 
           <div class="space-y-1.5">
@@ -149,6 +127,28 @@
               </label>
             </div>
           </div>
+        </section>
+
+        <!-- Step 1: Pre-Flight -->
+        <section id="panel-1" class="step-panel hidden animate-step flex-col gap-4">
+          <div>
+            <h1 class="text-xl font-semibold tracking-tight text-foreground">Pre-Flight System Check</h1>
+            <p class="text-xs text-muted-foreground mt-0.5">Verifying system requirements and destination drive before installing.</p>
+          </div>
+
+          <div class="rounded-card border border-border bg-surface overflow-hidden">
+            <div id="checkList" class="divide-y divide-border-subtle">
+              <div class="py-10 flex items-center justify-center gap-2.5 text-xs text-muted-foreground">
+                <span class="w-4 h-4 rounded-full border-2 border-border border-t-primary animate-spin"></span>
+                Running pre-flight checks...
+              </div>
+            </div>
+          </div>
+
+          <label id="freezeBanner" class="hidden items-center gap-2.5 px-3.5 py-3 rounded-input bg-warning/10 border border-border text-xs text-foreground cursor-pointer">
+            <input id="chkFreeze" type="checkbox" class="w-4 h-4 accent-primary shrink-0 cursor-pointer" />
+            <span id="freezeText" class="font-medium">I confirm this PC is currently THAWED before installing.</span>
+          </label>
         </section>
 
         <!-- Step 2: Installing / Complete -->
@@ -296,7 +296,7 @@
     }
 
     function updateButtons() {
-      $('btnRecheck').classList.toggle('hidden', state.step !== 0);
+      $('btnRecheck').classList.toggle('hidden', state.step !== 1);
       $('btnRecheck').disabled = state.checking;
 
       $('btnBack').disabled = state.step !== 1;
@@ -305,18 +305,20 @@
       if (state.step === 0) {
         $('btnNextLabel').textContent = 'Next';
         $('btnNextIcon').classList.remove('hidden');
-        const rep = state.report;
-        let canProceed = !!rep && !state.checking && !rep.hasBlockingFailures;
-        if (canProceed && rep.freezeDetected && !$('chkFreeze').checked) canProceed = false;
-        $('btnNext').disabled = !canProceed;
-      } else if (state.step === 1) {
-        $('btnNextLabel').textContent = 'Install';
-        $('btnNextIcon').classList.add('hidden');
         $('btnNext').disabled = state.apiChecking;
         const needsVerify = isCustomApiUrl() && !state.apiHealthOK;
         $('btnNext').classList.toggle('opacity-45', needsVerify);
         $('btnNext').classList.toggle('cursor-not-allowed', needsVerify);
         $('btnNext').classList.toggle('cursor-pointer', !needsVerify);
+      } else if (state.step === 1) {
+        $('btnNext').classList.remove('opacity-45', 'cursor-not-allowed');
+        $('btnNext').classList.add('cursor-pointer');
+        $('btnNextLabel').textContent = 'Install';
+        $('btnNextIcon').classList.add('hidden');
+        const rep = state.report;
+        let canProceed = !!rep && !state.checking && !rep.hasBlockingFailures;
+        if (canProceed && rep.freezeDetected && !$('chkFreeze').checked) canProceed = false;
+        $('btnNext').disabled = !canProceed;
       } else if (state.step === 2) {
         $('btnNext').classList.remove('opacity-45', 'cursor-not-allowed');
         $('btnNext').classList.add('cursor-pointer');
@@ -356,7 +358,8 @@
 
       try {
         const apiUrl = $('editApiUrl').value.trim();
-        const rep = hasBridge() ? await window.setupRunPreFlight(apiUrl) : await mockBridge.runPreFlight(apiUrl);
+        const installDir = $('editDir').value.trim();
+        const rep = hasBridge() ? await window.setupRunPreFlight(apiUrl, installDir) : await mockBridge.runPreFlight(apiUrl, installDir);
         state.report = rep;
         renderChecks(rep);
       } catch (err) {
@@ -544,12 +547,14 @@
     });
     $('btnBack').addEventListener('click', () => { if (state.step === 1) showStep(0); });
     $('btnNext').addEventListener('click', async () => {
-      if (state.step === 0) showStep(1);
-      else if (state.step === 1) {
+      if (state.step === 0) {
         if (isCustomApiUrl() && !state.apiHealthOK) {
           nudgeVerifyButton();
           return;
         }
+        showStep(1);
+        await runPreFlight();
+      } else if (state.step === 1) {
         await startInstall();
       } else if (state.step === 2 && state.installDone) {
         if (hasBridge()) await window.setupClose();
@@ -571,8 +576,7 @@
       if (meta.preview) $('sidebarFooter').classList.remove('hidden');
       if (meta.iconDataUri) $('brandLogo').src = meta.iconDataUri;
       else $('brandLogo').classList.add('hidden');
-      updateStepper();
-      await runPreFlight();
+      showStep(0);
     })();
   </script>
 </body>

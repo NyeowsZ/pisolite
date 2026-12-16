@@ -250,10 +250,14 @@ func runWebViewWizard(preview bool) int {
 		return buildSetupMeta(defaultAPIBaseURL, config.DefaultInstallDir, preview, embeddedIconICO)
 	})
 
-	_ = w.Bind("setupRunPreFlight", func(apiURL string) preFlightReportDTO {
+	_ = w.Bind("setupRunPreFlight", func(apiURL, installDir string) preFlightReportDTO {
 		targetAPI := strings.TrimRight(strings.TrimSpace(apiURL), "/")
 		if targetAPI == "" {
 			targetAPI = defaultAPIBaseURL
+		}
+		targetDir := strings.TrimSpace(installDir)
+		if targetDir == "" {
+			targetDir = config.DefaultInstallDir
 		}
 		if preview {
 			time.Sleep(250 * time.Millisecond)
@@ -261,6 +265,7 @@ func runWebViewWizard(preview bool) int {
 		}
 		opts := buildPreFlightOpts(false)
 		opts.APIBaseURL = targetAPI
+		opts.InstallDir = targetDir
 		rep := installer.RunPreFlight(opts)
 		mu.Lock()
 		lastReport = rep
