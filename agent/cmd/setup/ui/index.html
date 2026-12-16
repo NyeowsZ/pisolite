@@ -1,682 +1,189 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PisoLite PC Agent Setup</title>
-  <style>
-    :root {
-      --color-background: #09090B;
-      --color-foreground: #FAFAFA;
-      --color-surface: #121215;
-      --color-surface-elevated: #18181B;
-      --color-muted: #27272A;
-      --color-muted-foreground: #A1A1AA;
-      --color-border: #27272A;
-      --color-border-subtle: #1F1F23;
-      --color-primary: #7C3AED;
-      --color-primary-foreground: #FFFFFF;
-      --color-primary-hover: #8B5CF6;
-      --color-ring: #A78BFA;
-      --color-success: #10B981;
-      --color-warning: #F59E0B;
-      --color-destructive: #F87171;
-      --color-info: #38BDF8;
-      --radius-card: 16px;
-      --radius-input: 12px;
-      --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      --font-mono: 'Cascadia Code', 'Consolas', monospace;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    html, body {
-      height: 100%;
-      background: var(--color-background);
-      color: var(--color-foreground);
-      font-family: var(--font-sans);
-      font-size: 14px;
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-      user-select: none;
-      overflow: hidden;
-    }
-
-    .app {
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-    }
-
-    /* Header */
-    .header {
-      background: var(--color-surface);
-      border-bottom: 1px solid var(--color-border);
-      padding: 16px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    .brand-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: var(--color-surface-elevated);
-      border: 1px solid var(--color-border);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      overflow: hidden;
-    }
-
-    .brand-icon img {
-      width: 24px;
-      height: 24px;
-      object-fit: contain;
-    }
-
-    .brand-text {
-      min-width: 0;
-    }
-
-    .brand-title-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .brand-title {
-      font-size: 16px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: var(--color-foreground);
-    }
-
-    .brand-sub {
-      font-size: 12px;
-      color: var(--color-muted-foreground);
-      font-family: var(--font-mono);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 320px;
-    }
-
-    /* Stepper */
-    .stepper {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .step-item {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--color-muted-foreground);
-      transition: color 180ms ease;
-    }
-
-    .step-num {
-      width: 22px;
-      height: 22px;
-      border-radius: 9999px;
-      background: var(--color-muted);
-      color: var(--color-muted-foreground);
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 11px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: background 180ms ease, color 180ms ease;
-    }
-
-    .step-item.active {
-      color: var(--color-foreground);
-    }
-
-    .step-item.active .step-num {
-      background: var(--color-primary);
-      color: var(--color-primary-foreground);
-    }
-
-    .step-item.done .step-num {
-      background: rgba(16, 185, 129, 0.18);
-      color: var(--color-success);
-    }
-
-    .step-sep {
-      width: 14px;
-      height: 1px;
-      background: var(--color-border);
-    }
-
-    /* Body */
-    .body {
-      flex: 1;
-      padding: 20px 24px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .step-panel {
-      display: none;
-      flex-direction: column;
-      gap: 14px;
-      animation: fadeIn 180ms ease;
-      height: 100%;
-    }
-
-    .step-panel.active {
-      display: flex;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .section-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .section-title {
-      font-size: 18px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-
-    .section-desc {
-      font-size: 13px;
-      color: var(--color-muted-foreground);
-    }
-
-    .card {
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-card);
-      overflow: hidden;
-    }
-
-    /* Pre-flight list */
-    .check-list {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .check-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding: 11px 16px;
-      border-bottom: 1px solid var(--color-border-subtle);
-    }
-
-    .check-row:last-child {
-      border-bottom: none;
-    }
-
-    .check-info {
-      min-width: 0;
-    }
-
-    .check-name {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--color-foreground);
-    }
-
-    .check-msg {
-      font-size: 12px;
-      color: var(--color-muted-foreground);
-      margin-top: 1px;
-      word-break: break-word;
-    }
-
-    /* Status pills (text-only, no leading dot) */
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 10px;
-      border-radius: 9999px;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.01em;
-      flex-shrink: 0;
-    }
-
-    .pill-pass {
-      background: rgba(16, 185, 129, 0.15);
-      color: var(--color-success);
-    }
-
-    .pill-warn {
-      background: rgba(245, 158, 11, 0.15);
-      color: var(--color-warning);
-    }
-
-    .pill-fail {
-      background: rgba(248, 113, 113, 0.15);
-      color: var(--color-destructive);
-    }
-
-    .pill-info {
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--color-info);
-    }
-
-    .pill-muted {
-      background: var(--color-muted);
-      color: var(--color-muted-foreground);
-    }
-
-    /* Freeze warning banner */
-    .alert-warn {
-      display: none;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 14px;
-      border-radius: var(--radius-input);
-      background: rgba(245, 158, 11, 0.10);
-      border: 1px solid var(--color-border);
-      font-size: 13px;
-      color: var(--color-foreground);
-    }
-
-    .alert-warn.visible {
-      display: flex;
-    }
-
-    /* Form controls */
-    .field-group {
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .field-label {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--color-muted-foreground);
-    }
-
-    .dir-row {
-      display: flex;
-      gap: 8px;
-    }
-
-    .input {
-      flex: 1;
-      height: 38px;
-      padding: 0 12px;
-      border-radius: var(--radius-input);
-      background: var(--color-surface-elevated);
-      border: 1px solid var(--color-border);
-      color: var(--color-foreground);
-      font-family: var(--font-mono);
-      font-size: 13px;
-      outline: none;
-      transition: border-color 150ms ease;
-    }
-
-    .input:focus {
-      border-color: var(--color-primary);
-    }
-
-    .option-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--color-border-subtle);
-      cursor: pointer;
-      transition: background 150ms ease;
-    }
-
-    .option-row:last-child {
-      border-bottom: none;
-    }
-
-    .option-row:hover {
-      background: var(--color-surface-elevated);
-    }
-
-    .option-row input[type="checkbox"],
-    .alert-warn input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      margin-top: 2px;
-      accent-color: var(--color-primary);
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    .option-title {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--color-foreground);
-    }
-
-    .option-sub {
-      font-size: 12px;
-      color: var(--color-muted-foreground);
-    }
-
-    /* Progress & Logs */
-    .progress-card {
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .progress-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-    }
-
-    .progress-pct {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-      color: var(--color-foreground);
-    }
-
-    .progress-track {
-      width: 100%;
-      height: 8px;
-      border-radius: 9999px;
-      background: var(--color-muted);
-      overflow: hidden;
-    }
-
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 9999px;
-      background: var(--color-primary);
-      transition: width 220ms ease, background 220ms ease;
-    }
-
-    .progress-fill.done {
-      background: var(--color-success);
-    }
-
-    .progress-fill.failed {
-      background: var(--color-destructive);
-    }
-
-    .log-box {
-      flex: 1;
-      min-height: 210px;
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-card);
-      padding: 14px 16px;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      line-height: 1.65;
-      color: var(--color-muted-foreground);
-      overflow-y: auto;
-      white-space: pre-wrap;
-      user-select: text;
-    }
-
-    /* Footer */
-    .footer {
-      background: var(--color-surface);
-      border-top: 1px solid var(--color-border);
-      padding: 14px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .footer-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .btn {
-      height: 38px;
-      padding: 0 16px;
-      border-radius: var(--radius-input);
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 500;
-      border: 1px solid transparent;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      transition: background 150ms ease, opacity 150ms ease, transform 120ms ease;
-    }
-
-    .btn:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    .btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    .btn-primary {
-      background: var(--color-primary);
-      color: var(--color-primary-foreground);
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background: var(--color-primary-hover);
-    }
-
-    .btn-secondary {
-      background: var(--color-surface-elevated);
-      border-color: var(--color-border);
-      color: var(--color-foreground);
-    }
-
-    .btn-secondary:hover:not(:disabled) {
-      background: var(--color-muted);
-    }
-
-    .btn-ghost {
-      background: transparent;
-      color: var(--color-muted-foreground);
-    }
-
-    .btn-ghost:hover:not(:disabled) {
-      background: var(--color-muted);
-      color: var(--color-foreground);
-    }
-
-    .spinner {
-      width: 14px;
-      height: 14px;
-      border: 2px solid rgba(255, 255, 255, 0.25);
-      border-top-color: currentColor;
-      border-radius: 9999px;
-      animation: spin 0.7s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .loading-box {
-      padding: 36px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      color: var(--color-muted-foreground);
-      font-size: 13px;
-    }
-  </style>
+  <style id="tailwind-inline">/*__TAILWIND_CSS__*/</style>
 </head>
-<body>
-  <div class="app">
-    <header class="header">
-      <div class="brand">
-        <div class="brand-icon">
-          <img id="brandLogo" alt="PisoLite" />
-        </div>
-        <div class="brand-text">
-          <div class="brand-title-row">
-            <span class="brand-title">PisoLite PC Agent Setup</span>
-            <span id="previewBadge" class="pill pill-info" style="display:none;">Preview</span>
+<body class="h-screen overflow-hidden bg-background text-foreground font-sans text-sm antialiased select-none">
+  <div class="flex h-screen flex-col">
+    <!-- Main Split Area: Classic Modern Setup Wizard (Left Sidebar + Right Content) -->
+    <div class="flex flex-1 min-h-0">
+      <!-- Left Sidebar -->
+      <aside class="w-56 shrink-0 bg-muted border-r border-border p-5 flex flex-col justify-between">
+        <div class="space-y-6">
+          <!-- Brand -->
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-input bg-surface border border-border shadow-xs flex items-center justify-center shrink-0 overflow-hidden">
+              <img id="brandLogo" alt="PisoLite" class="w-6 h-6 object-contain" />
+            </div>
+            <div class="min-w-0">
+              <div class="text-base font-bold tracking-tight text-foreground leading-tight">PisoLite</div>
+              <div class="text-xs text-muted-foreground">PC Agent Setup</div>
+            </div>
           </div>
-          <div id="apiSubtitle" class="brand-sub">Cloud API: http://localhost:3000</div>
-        </div>
-      </div>
 
-      <nav class="stepper" aria-label="Setup steps">
-        <div class="step-item active" data-step-ind="0">
-          <span class="step-num">1</span><span>Pre-Flight</span>
+          <!-- Vertical Stepper -->
+          <nav class="space-y-1.5" aria-label="Setup steps">
+            <div data-step-ind="0" class="step-item flex items-center gap-3 px-2.5 py-2 rounded-input transition-colors">
+              <span class="step-num w-6 h-6 rounded-full font-mono tabular-nums text-xs font-semibold flex items-center justify-center shrink-0">1</span>
+              <div class="min-w-0">
+                <div class="step-label text-xs font-semibold leading-tight">Pre-Flight Check</div>
+                <div class="text-[11px] text-muted-foreground">System requirements</div>
+              </div>
+            </div>
+            <div data-step-ind="1" class="step-item flex items-center gap-3 px-2.5 py-2 rounded-input transition-colors">
+              <span class="step-num w-6 h-6 rounded-full font-mono tabular-nums text-xs font-semibold flex items-center justify-center shrink-0">2</span>
+              <div class="min-w-0">
+                <div class="step-label text-xs font-semibold leading-tight">Customize</div>
+                <div class="text-[11px] text-muted-foreground">Folder &amp; options</div>
+              </div>
+            </div>
+            <div data-step-ind="2" class="step-item flex items-center gap-3 px-2.5 py-2 rounded-input transition-colors">
+              <span class="step-num w-6 h-6 rounded-full font-mono tabular-nums text-xs font-semibold flex items-center justify-center shrink-0">3</span>
+              <div class="min-w-0">
+                <div class="step-label text-xs font-semibold leading-tight">Install</div>
+                <div class="text-[11px] text-muted-foreground">Deploy &amp; start service</div>
+              </div>
+            </div>
+          </nav>
         </div>
-        <div class="step-sep"></div>
-        <div class="step-item" data-step-ind="1">
-          <span class="step-num">2</span><span>Customize</span>
-        </div>
-        <div class="step-sep"></div>
-        <div class="step-item" data-step-ind="2">
-          <span class="step-num">3</span><span>Install</span>
-        </div>
-      </nav>
-    </header>
 
-    <main class="body">
-      <!-- Step 0: Pre-Flight -->
-      <section id="panel-0" class="step-panel active">
-        <div class="section-head">
+        <!-- Sidebar Footer Meta -->
+        <div class="space-y-2 pt-4 border-t border-border">
+          <span id="previewBadge" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-info/10 text-info">Preview Mode</span>
           <div>
-            <h1 class="section-title">System Pre-Flight Check</h1>
-            <p class="section-desc">Verifying Windows requirements before installing PisoLite.</p>
+            <div class="text-[11px] font-medium text-muted-foreground">Cloud API</div>
+            <div id="apiSubtitle" class="text-[11px] font-mono text-foreground truncate" title="">http://localhost:3000</div>
           </div>
         </div>
+      </aside>
 
-        <div class="card">
-          <div id="checkList" class="check-list">
-            <div class="loading-box"><span class="spinner"></span> Running pre-flight checks...</div>
-          </div>
-        </div>
-
-        <label id="freezeBanner" class="alert-warn">
-          <input id="chkFreeze" type="checkbox" />
-          <span id="freezeText">I confirm this PC is currently THAWED before installing.</span>
-        </label>
-      </section>
-
-      <!-- Step 1: Customize -->
-      <section id="panel-1" class="step-panel">
-        <div class="section-head">
+      <!-- Right Content Pane -->
+      <main class="flex-1 min-w-0 bg-surface p-6 overflow-y-auto flex flex-col">
+        <!-- Step 0: Pre-Flight -->
+        <section id="panel-0" class="step-panel animate-step flex flex-col gap-4 h-full">
           <div>
-            <h1 class="section-title">Customize Installation</h1>
-            <p class="section-desc">Choose the install folder and Windows service options.</p>
+            <h1 class="text-xl font-semibold tracking-tight text-foreground">Pre-Flight System Check</h1>
+            <p class="text-xs text-muted-foreground mt-0.5">Verify that this PC meets all requirements before installing PisoLite.</p>
           </div>
-        </div>
 
-        <div class="card">
-          <div class="field-group">
-            <label class="field-label" for="editDir">Destination Folder</label>
-            <div class="dir-row">
-              <input id="editDir" class="input" type="text" autocomplete="off" spellcheck="false" />
-              <button id="btnBrowse" class="btn btn-secondary" type="button">Browse...</button>
+          <div class="rounded-card border border-border bg-surface overflow-hidden">
+            <div id="checkList" class="divide-y divide-border-subtle">
+              <div class="py-10 flex items-center justify-center gap-2.5 text-xs text-muted-foreground">
+                <span class="w-4 h-4 rounded-full border-2 border-border border-t-primary animate-spin"></span>
+                Running pre-flight checks...
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="card">
-          <label class="option-row">
-            <input id="chkService" type="checkbox" checked />
-            <div>
-              <div class="option-title">Register PisoLite Windows Service</div>
-              <div class="option-sub">Automatically start the agent on Windows boot.</div>
-            </div>
+          <label id="freezeBanner" class="hidden items-center gap-2.5 px-3.5 py-3 rounded-input bg-warning/10 border border-border text-xs text-foreground cursor-pointer">
+            <input id="chkFreeze" type="checkbox" class="w-4 h-4 accent-primary shrink-0 cursor-pointer" />
+            <span id="freezeText" class="font-medium">I confirm this PC is currently THAWED before installing.</span>
           </label>
-          <label class="option-row">
-            <input id="chkUninst" type="checkbox" checked />
-            <div>
-              <div class="option-title">Register in Windows Apps &amp; Features</div>
-              <div class="option-sub">Adds an entry in Add/Remove Programs for owner-authenticated uninstall.</div>
-            </div>
-          </label>
-          <label class="option-row">
-            <input id="chkWebView2" type="checkbox" checked />
-            <div>
-              <div class="option-title">Install Edge WebView2 Runtime if missing</div>
-              <div class="option-sub">Uses the embedded Evergreen bootstrapper when WebView2 is not detected.</div>
-            </div>
-          </label>
-          <label class="option-row">
-            <input id="chkStartSvc" type="checkbox" checked />
-            <div>
-              <div class="option-title">Start PisoLite service immediately</div>
-              <div class="option-sub">Launches the lockscreen/pairing UI right after installation completes.</div>
-            </div>
-          </label>
-        </div>
-      </section>
+        </section>
 
-      <!-- Step 2 & 3: Install / Complete -->
-      <section id="panel-2" class="step-panel">
-        <div class="section-head">
+        <!-- Step 1: Customize -->
+        <section id="panel-1" class="step-panel hidden animate-step flex-col gap-4 h-full">
           <div>
-            <h1 id="installHeading" class="section-title">Installing PisoLite...</h1>
-            <p id="installSub" class="section-desc">Please wait while the agent and display UI are configured.</p>
+            <h1 class="text-xl font-semibold tracking-tight text-foreground">Customize Installation</h1>
+            <p class="text-xs text-muted-foreground mt-0.5">Select the destination folder and Windows service options.</p>
           </div>
-          <span id="installStatusPill" class="pill pill-info">In Progress</span>
-        </div>
 
-        <div class="card progress-card">
-          <div class="progress-meta">
-            <span id="progressLabel">Preparing installation...</span>
-            <span id="progressPct" class="progress-pct">0%</span>
+          <div class="space-y-1.5">
+            <label for="editDir" class="block text-xs font-medium text-muted-foreground">Destination Folder</label>
+            <div class="flex gap-2">
+              <input id="editDir" type="text" autocomplete="off" spellcheck="false"
+                class="flex-1 h-9 px-3 rounded-input bg-surface-elevated border border-border text-foreground font-mono text-xs shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/25 transition-all" />
+              <button id="btnBrowse" type="button"
+                class="h-9 px-3.5 rounded-input bg-surface border border-border text-foreground text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] transition-all cursor-pointer">
+                Browse...
+              </button>
+            </div>
           </div>
-          <div class="progress-track">
-            <div id="progressFill" class="progress-fill"></div>
+
+          <div class="space-y-1.5">
+            <div class="text-xs font-medium text-muted-foreground">Installation Options</div>
+            <div class="rounded-card border border-border bg-surface divide-y divide-border-subtle overflow-hidden">
+              <label class="flex items-start gap-3 px-4 py-3 hover:bg-background transition-colors cursor-pointer">
+                <input id="chkService" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-primary shrink-0 cursor-pointer" />
+                <div>
+                  <div class="text-xs font-medium text-foreground">Register PisoLite Windows Service</div>
+                  <div class="text-[11px] text-muted-foreground">Automatically start the PC agent when Windows boots.</div>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 px-4 py-3 hover:bg-background transition-colors cursor-pointer">
+                <input id="chkUninst" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-primary shrink-0 cursor-pointer" />
+                <div>
+                  <div class="text-xs font-medium text-foreground">Register in Windows Apps &amp; Features</div>
+                  <div class="text-[11px] text-muted-foreground">Adds an uninstall entry with owner authentication.</div>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 px-4 py-3 hover:bg-background transition-colors cursor-pointer">
+                <input id="chkWebView2" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-primary shrink-0 cursor-pointer" />
+                <div>
+                  <div class="text-xs font-medium text-foreground">Install Edge WebView2 Runtime if missing</div>
+                  <div class="text-[11px] text-muted-foreground">Runs the embedded Evergreen bootstrapper when needed.</div>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 px-4 py-3 hover:bg-background transition-colors cursor-pointer">
+                <input id="chkStartSvc" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-primary shrink-0 cursor-pointer" />
+                <div>
+                  <div class="text-xs font-medium text-foreground">Start PisoLite service immediately</div>
+                  <div class="text-[11px] text-muted-foreground">Launches the lockscreen/pairing UI right after setup finishes.</div>
+                </div>
+              </label>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div id="logBox" class="log-box"></div>
-      </section>
-    </main>
+        <!-- Step 2: Installing / Complete -->
+        <section id="panel-2" class="step-panel hidden animate-step flex-col gap-4 h-full">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h1 id="installHeading" class="text-xl font-semibold tracking-tight text-foreground">Installing PisoLite...</h1>
+              <p id="installSub" class="text-xs text-muted-foreground mt-0.5">Please wait while the agent and display UI are installed.</p>
+            </div>
+            <span id="installStatusPill" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info shrink-0">In Progress</span>
+          </div>
 
-    <footer class="footer">
+          <div class="rounded-card border border-border bg-background p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span id="progressLabel" class="font-medium text-foreground truncate">Preparing installation...</span>
+              <span id="progressPct" class="font-mono tabular-nums font-semibold text-foreground shrink-0">0%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-muted overflow-hidden">
+              <div id="progressFill" class="h-full w-0 rounded-full bg-primary transition-all duration-200"></div>
+            </div>
+          </div>
+
+          <div id="logBox" class="flex-1 min-h-44 rounded-card border border-border bg-background p-3.5 font-mono text-[11px] leading-relaxed text-muted-foreground overflow-y-auto whitespace-pre-wrap select-text"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Classic Modern Setup Wizard Footer Bar -->
+    <footer class="bg-background border-t border-border px-5 py-3 flex items-center justify-between gap-3">
       <div>
-        <button id="btnRecheck" class="btn btn-secondary" type="button">Re-check</button>
+        <button id="btnRecheck" type="button"
+          class="h-9 px-3.5 rounded-input bg-surface border border-border text-foreground text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer">
+          Re-check
+        </button>
       </div>
-      <div class="footer-right">
-        <button id="btnBack" class="btn btn-secondary" type="button" disabled>Back</button>
-        <button id="btnCancel" class="btn btn-ghost" type="button">Cancel</button>
-        <button id="btnNext" class="btn btn-primary" type="button" disabled>Next</button>
+      <div class="flex items-center gap-2">
+        <button id="btnBack" type="button" disabled
+          class="h-9 px-4 rounded-input bg-surface border border-border text-foreground text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer">
+          &lt; Back
+        </button>
+        <button id="btnNext" type="button" disabled
+          class="h-9 px-5 rounded-input bg-primary text-primary-foreground text-xs font-medium shadow-xs hover:bg-primary-hover active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer">
+          Next &gt;
+        </button>
+        <button id="btnCancel" type="button"
+          class="h-9 px-4 rounded-input text-muted-foreground hover:text-foreground hover:bg-muted text-xs font-medium disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer">
+          Cancel
+        </button>
       </div>
     </footer>
   </div>
@@ -693,6 +200,7 @@
     };
 
     const hasBridge = () => typeof window.setupRunPreFlight === 'function';
+    const $ = (id) => document.getElementById(id);
 
     const mockBridge = {
       async getMeta() {
@@ -704,7 +212,7 @@
         };
       },
       async runPreFlight() {
-        await new Promise((r) => setTimeout(r, 350));
+        await new Promise((r) => setTimeout(r, 300));
         return {
           checks: [
             { name: 'OS & Architecture', status: 'PASS', message: 'Windows 64-bit (amd64)' },
@@ -723,9 +231,7 @@
           existingSvc: false,
         };
       },
-      async browseFolder() {
-        return 'C:\\Program Files\\PisoLite';
-      },
+      async browseFolder() { return 'C:\\Program Files\\PisoLite'; },
       async startInstall(opts) {
         const steps = [
           [15, '[1/5] Stopping any running PisoLite service or processes...'],
@@ -736,23 +242,19 @@
           [100, 'PisoLite installation completed successfully! (preview)'],
         ];
         for (const [pct, msg] of steps) {
-          await new Promise((r) => setTimeout(r, 450));
+          await new Promise((r) => setTimeout(r, 400));
           window.__onInstallProgress(pct, msg);
         }
         window.__onInstallDone(true);
       },
-      async closeWindow() {
-        window.close();
-      },
+      async closeWindow() { window.close(); },
     };
 
-    const $ = (id) => document.getElementById(id);
-
-    function pillClass(status) {
-      if (status === 'PASS') return 'pill pill-pass';
-      if (status === 'WARN') return 'pill pill-warn';
-      if (status === 'FAIL') return 'pill pill-fail';
-      return 'pill pill-muted';
+    function pillClasses(status) {
+      if (status === 'PASS') return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-success/10 text-success shrink-0';
+      if (status === 'WARN') return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-warning/10 text-warning shrink-0';
+      if (status === 'FAIL') return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-destructive/10 text-destructive shrink-0';
+      return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-muted text-muted-foreground shrink-0';
     }
 
     function pillLabel(status) {
@@ -765,29 +267,34 @@
     function updateStepper() {
       document.querySelectorAll('.step-item').forEach((el) => {
         const idx = Number(el.dataset.stepInd);
-        el.classList.remove('active', 'done');
-        if (idx < state.step || (state.step === 2 && state.installDone && state.installOK && idx === 2)) {
-          el.classList.add('done');
-        } else if (idx === state.step) {
-          el.classList.add('active');
-        }
+        const num = el.querySelector('.step-num');
+        const label = el.querySelector('.step-label');
+        const isDone = idx < state.step || (state.step === 2 && state.installDone && state.installOK && idx === 2);
+        const isActive = idx === state.step && !isDone;
+
+        el.className = 'step-item flex items-center gap-3 px-2.5 py-2 rounded-input transition-colors ' +
+          (isActive ? 'bg-surface border border-border shadow-xs' : '');
+
+        num.className = 'step-num w-6 h-6 rounded-full font-mono tabular-nums text-xs font-semibold flex items-center justify-center shrink-0 ' +
+          (isDone ? 'bg-success/15 text-success' : isActive ? 'bg-primary text-primary-foreground' : 'bg-surface border border-border text-muted-foreground');
+
+        label.className = 'step-label text-xs font-semibold leading-tight ' +
+          (isActive || isDone ? 'text-foreground' : 'text-muted-foreground');
       });
     }
 
     function updateButtons() {
-      $('btnRecheck').style.display = state.step === 0 ? 'inline-flex' : 'none';
+      $('btnRecheck').classList.toggle('hidden', state.step !== 0);
       $('btnRecheck').disabled = state.checking;
 
       $('btnBack').disabled = state.step !== 1;
       $('btnCancel').disabled = state.installing;
 
       if (state.step === 0) {
-        $('btnNext').textContent = 'Next';
+        $('btnNext').textContent = 'Next >';
         const rep = state.report;
         let canProceed = !!rep && !state.checking && !rep.hasBlockingFailures;
-        if (canProceed && rep.freezeDetected && !$('chkFreeze').checked) {
-          canProceed = false;
-        }
+        if (canProceed && rep.freezeDetected && !$('chkFreeze').checked) canProceed = false;
         $('btnNext').disabled = !canProceed;
       } else if (state.step === 1) {
         $('btnNext').textContent = 'Install';
@@ -807,7 +314,8 @@
     function showStep(step) {
       state.step = step;
       document.querySelectorAll('.step-panel').forEach((p, idx) => {
-        p.classList.toggle('active', idx === step);
+        p.classList.toggle('hidden', idx !== step);
+        p.classList.toggle('flex', idx === step);
       });
       updateStepper();
       updateButtons();
@@ -816,8 +324,13 @@
     async function runPreFlight() {
       if (state.checking) return;
       state.checking = true;
-      $('checkList').innerHTML = '<div class="loading-box"><span class="spinner"></span> Running pre-flight checks...</div>';
-      $('freezeBanner').classList.remove('visible');
+      $('checkList').innerHTML = `
+        <div class="py-10 flex items-center justify-center gap-2.5 text-xs text-muted-foreground">
+          <span class="w-4 h-4 rounded-full border-2 border-border border-t-primary animate-spin"></span>
+          Running pre-flight checks...
+        </div>`;
+      $('freezeBanner').classList.add('hidden');
+      $('freezeBanner').classList.remove('flex');
       updateButtons();
 
       try {
@@ -825,7 +338,7 @@
         state.report = rep;
         renderChecks(rep);
       } catch (err) {
-        $('checkList').innerHTML = `<div class="check-row"><div class="check-info"><div class="check-name">Pre-Flight Error</div><div class="check-msg">${String(err)}</div></div><span class="pill pill-fail">Fail</span></div>`;
+        $('checkList').innerHTML = `<div class="px-4 py-3 flex items-center justify-between gap-3"><div class="min-w-0"><div class="text-xs font-medium text-foreground">Pre-Flight Error</div><div class="text-[11px] text-muted-foreground">${String(err)}</div></div><span class="${pillClasses('FAIL')}">Fail</span></div>`;
       } finally {
         state.checking = false;
         updateButtons();
@@ -837,13 +350,13 @@
       list.innerHTML = '';
       for (const c of rep.checks || []) {
         const row = document.createElement('div');
-        row.className = 'check-row';
+        row.className = 'px-4 py-2.5 flex items-center justify-between gap-3';
         row.innerHTML = `
-          <div class="check-info">
-            <div class="check-name"></div>
-            <div class="check-msg"></div>
+          <div class="min-w-0">
+            <div class="check-name text-xs font-medium text-foreground"></div>
+            <div class="check-msg text-[11px] text-muted-foreground"></div>
           </div>
-          <span class="${pillClass(c.status)}">${pillLabel(c.status)}</span>
+          <span class="${pillClasses(c.status)}">${pillLabel(c.status)}</span>
         `;
         row.querySelector('.check-name').textContent = c.name;
         row.querySelector('.check-msg').textContent = c.message;
@@ -853,9 +366,8 @@
       if (rep.freezeDetected) {
         $('freezeText').textContent = `I confirm this PC is currently THAWED (${rep.freezeToolName || 'freeze tool'} detected).`;
         $('chkFreeze').checked = false;
-        $('freezeBanner').classList.add('visible');
-      } else {
-        $('freezeBanner').classList.remove('visible');
+        $('freezeBanner').classList.remove('hidden');
+        $('freezeBanner').classList.add('flex');
       }
     }
 
@@ -880,14 +392,14 @@
       if (ok) {
         $('installHeading').textContent = 'Installation Complete';
         $('installSub').textContent = 'PisoLite PC Agent is ready. The lockscreen/pairing UI will appear shortly.';
-        fill.classList.add('done');
-        pill.className = 'pill pill-pass';
+        fill.className = 'h-full rounded-full bg-success transition-all duration-200';
+        pill.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success shrink-0';
         pill.textContent = 'Complete';
       } else {
         $('installHeading').textContent = 'Installation Failed';
         $('installSub').textContent = 'Review the installation log below for details.';
-        fill.classList.add('failed');
-        pill.className = 'pill pill-fail';
+        fill.className = 'h-full rounded-full bg-destructive transition-all duration-200';
+        pill.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-destructive/10 text-destructive shrink-0';
         pill.textContent = 'Failed';
       }
       updateStepper();
@@ -901,11 +413,11 @@
       $('logBox').textContent = '';
       $('progressPct').textContent = '0%';
       $('progressFill').style.width = '0%';
-      $('progressFill').className = 'progress-fill';
+      $('progressFill').className = 'h-full w-0 rounded-full bg-primary transition-all duration-200';
       $('progressLabel').textContent = 'Starting installation...';
       $('installHeading').textContent = 'Installing PisoLite...';
-      $('installSub').textContent = 'Please wait while the agent and display UI are configured.';
-      $('installStatusPill').className = 'pill pill-info';
+      $('installSub').textContent = 'Please wait while the agent and display UI are installed.';
+      $('installStatusPill').className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info shrink-0';
       $('installStatusPill').textContent = 'In Progress';
 
       showStep(2);
@@ -919,11 +431,8 @@
       };
 
       try {
-        if (hasBridge()) {
-          await window.setupStartInstall(opts);
-        } else {
-          await mockBridge.startInstall(opts);
-        }
+        if (hasBridge()) await window.setupStartInstall(opts);
+        else await mockBridge.startInstall(opts);
       } catch (err) {
         window.__onInstallProgress(0, 'ERROR: ' + String(err));
         window.__onInstallDone(false);
@@ -936,15 +445,11 @@
       const selected = hasBridge() ? await window.setupBrowseFolder() : await mockBridge.browseFolder();
       if (selected) $('editDir').value = selected;
     });
-    $('btnBack').addEventListener('click', () => {
-      if (state.step === 1) showStep(0);
-    });
+    $('btnBack').addEventListener('click', () => { if (state.step === 1) showStep(0); });
     $('btnNext').addEventListener('click', async () => {
-      if (state.step === 0) {
-        showStep(1);
-      } else if (state.step === 1) {
-        await startInstall();
-      } else if (state.step === 2 && state.installDone) {
+      if (state.step === 0) showStep(1);
+      else if (state.step === 1) await startInstall();
+      else if (state.step === 2 && state.installDone) {
         if (hasBridge()) await window.setupClose();
         else await mockBridge.closeWindow();
       }
@@ -958,14 +463,13 @@
     (async function init() {
       const meta = hasBridge() ? await window.setupGetMeta() : await mockBridge.getMeta();
       state.preview = !!meta.preview;
-      $('apiSubtitle').textContent = `Cloud API: ${meta.apiBaseUrl}`;
+      $('apiSubtitle').textContent = meta.apiBaseUrl;
+      $('apiSubtitle').title = meta.apiBaseUrl;
       $('editDir').value = meta.defaultInstallDir || 'C:\\Program Files\\PisoLite';
-      if (meta.preview) $('previewBadge').style.display = 'inline-flex';
-      if (meta.iconDataUri) {
-        $('brandLogo').src = meta.iconDataUri;
-      } else {
-        $('brandLogo').style.display = 'none';
-      }
+      if (meta.preview) $('previewBadge').classList.remove('hidden');
+      if (meta.iconDataUri) $('brandLogo').src = meta.iconDataUri;
+      else $('brandLogo').classList.add('hidden');
+      updateStepper();
       await runPreFlight();
     })();
   </script>

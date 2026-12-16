@@ -101,13 +101,17 @@ func TestNormalizeInstallRequest(t *testing.T) {
 }
 
 func TestEmbeddedWizardHTML(t *testing.T) {
-	if !strings.Contains(embeddedWizardHTML, "PisoLite PC Agent Setup") {
-		t.Fatalf("embeddedWizardHTML missing title")
+	html := renderWizardHTML()
+	if !strings.Contains(html, "PisoLite PC Agent Setup") {
+		t.Fatalf("renderWizardHTML missing title")
 	}
-	if !strings.Contains(embeddedWizardHTML, "--color-primary: #7C3AED") {
-		t.Fatalf("embeddedWizardHTML missing DESIGN_CONTEXT primary token")
+	if strings.Contains(html, "/*__TAILWIND_CSS__*/") {
+		t.Fatalf("renderWizardHTML did not inject Tailwind CSS")
 	}
-	if !strings.Contains(embeddedWizardHTML, "setupRunPreFlight") || !strings.Contains(embeddedWizardHTML, "setupStartInstall") {
-		t.Fatalf("embeddedWizardHTML missing Go bridge bindings")
+	if !strings.Contains(html, "#7c3aed") && !strings.Contains(html, "#7C3AED") {
+		t.Fatalf("renderWizardHTML missing DESIGN_CONTEXT primary token")
+	}
+	if !strings.Contains(html, "setupRunPreFlight") || !strings.Contains(html, "setupStartInstall") {
+		t.Fatalf("renderWizardHTML missing Go bridge bindings")
 	}
 }

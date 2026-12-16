@@ -21,12 +21,12 @@ import (
 //go:embed ui/index.html
 var embeddedWizardHTML string
 
-var (
-	dwmapi                  = syscall.NewLazyDLL("dwmapi.dll")
-	procDwmSetWindowAttr    = dwmapi.NewProc("DwmSetWindowAttribute")
-)
+//go:embed ui/styles.css
+var embeddedWizardCSS string
 
-const dwmwaUseImmersiveDarkMode = 20
+func renderWizardHTML() string {
+	return strings.Replace(embeddedWizardHTML, "/*__TAILWIND_CSS__*/", embeddedWizardCSS, 1)
+}
 
 type setupMeta struct {
 	APIBaseURL        string `json:"apiBaseUrl"`
@@ -118,14 +118,6 @@ func normalizeInstallRequest(req installRequest) installRequest {
 	return req
 }
 
-func applyDarkTitleBar(hwnd uintptr) {
-	if hwnd == 0 {
-		return
-	}
-	dark := int32(1)
-	procDwmSetWindowAttr.Call(hwnd, dwmwaUseImmersiveDarkMode, uintptr(unsafe.Pointer(&dark)), unsafe.Sizeof(dark))
-}
-
 func browseFolderDialog(owner uintptr) string {
 	display := make([]uint16, 260)
 	bi := browseInfoW{
@@ -170,7 +162,6 @@ func runWebViewWizard(preview bool) int {
 	defer w.Destroy()
 
 	hwnd := uintptr(w.Window())
-	applyDarkTitleBar(hwnd)
 	bigIcon, smallIcon := loadEmbeddedIcons()
 	if bigIcon != 0 {
 		procSendMessageW.Call(hwnd, wmSetIcon, 1, bigIcon)
@@ -326,7 +317,7 @@ func runWebViewWizard(preview bool) int {
 		w.Terminate()
 	})
 
-	w.SetHtml(embeddedWizardHTML)
+	w.SetHtml(renderWizardHTML())
 	w.Run()
 
 	mu.Lock()
