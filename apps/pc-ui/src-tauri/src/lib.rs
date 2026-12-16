@@ -1,10 +1,42 @@
 use serde::Serialize;
-use tauri::{AppHandle, LogicalSize, Manager, Size, WindowEvent};
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Position, Size, WindowEvent};
+
+const ACTIONBAR_WIDTH: f64 = 300.0;
 
 fn is_dev_window() -> bool {
     std::env::var("PISOLITE_DEV_WINDOW")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false)
+}
+
+fn dock_actionbar_right(app: &AppHandle) {
+    let Some(bar_win) = app.get_webview_window("actionbar") else {
+        return;
+    };
+    let monitor = bar_win
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| app.primary_monitor().ok().flatten());
+    if let Some(m) = monitor {
+        let scale = m.scale_factor();
+        let work_area = m.work_area();
+        let area_size = work_area.size.to_logical::<f64>(scale);
+        let area_pos = work_area.position.to_logical::<f64>(scale);
+        let width = ACTIONBAR_WIDTH
+            .min((area_size.width * 0.25).max(260.0))
+            .min(area_size.width);
+        let height = area_size.height;
+        let x = area_pos.x + area_size.width - width;
+        let y = area_pos.y;
+        if !is_dev_window() {
+            let _ = bar_win.set_resizable(false);
+            let _ = bar_win.set_maximizable(false);
+            let _ = bar_win.set_minimizable(false);
+        }
+        let _ = bar_win.set_size(Size::Logical(LogicalSize::new(width, height)));
+        let _ = bar_win.set_position(Position::Logical(LogicalPosition::new(x, y)));
+    }
 }
 
 #[derive(Serialize)]
@@ -45,6 +77,7 @@ fn sync_windows_for_mode(app: AppHandle, locked: bool) {
         if locked {
             let _ = bar_win.hide();
         } else {
+            dock_actionbar_right(&app);
             let _ = bar_win.show();
         }
     }
@@ -83,7 +116,14 @@ pub fn run() {
                     let _ = lock_win.set_size(Size::Logical(LogicalSize::new(1280.0, 720.0)));
                     let _ = lock_win.center();
                 }
+                if let Some(bar_win) = app.get_webview_window("actionbar") {
+                    let _ = bar_win.set_always_on_top(false);
+                    let _ = bar_win.set_decorations(true);
+                    let _ = bar_win.set_resizable(true);
+                    let _ = bar_win.set_skip_taskbar(false);
+                }
             }
+            dock_actionbar_right(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -93,17 +133,30 @@ pub fn run() {
             exit_app
         ])
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                if is_dev_window() {
-                    if window.label() == "lockscreen" {
-                        window.app_handle().exit(0);
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    if is_dev_window() {
+                        if window.label() == "lockscreen" {
+                            window.app_handle().exit(0);
+                        }
+                        return;
                     }
-                    return;
+                    api.prevent_close();
+                    if window.label() == "dialog" {
+                        let _ = window.hide();
+                    }
                 }
-                api.prevent_close();
-                if window.label() == "dialog" {
-                    let _ = window.hide();
+                WindowEvent::Resized(_) | WindowEvent::Focused(false) => {
+                    if !is_dev_window()
+                        && window.label() == "actionbar"
+                        && window.is_minimized().unwrap_or(false)
+                    {
+                        let _ = window.unminimize();
+                        let _ = window.show();
+                        dock_actionbar_right(window.app_handle());
+                    }
                 }
+                _ => {}
             }
         })
         .run(tauri::generate_context!())

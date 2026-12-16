@@ -126,6 +126,7 @@ func runAgentLoop(ctx context.Context) {
 	}
 	helperToken := session.RandomHex(32)
 
+	var uninstallVerified atomic.Bool
 	ipcSrv := ipc.NewServer(uiToken, helperToken, ipc.ActionHandlers{
 		GetState:        coord.Snapshot,
 		GetWallpaper:    store.ReadWallpaper,
@@ -188,9 +189,13 @@ func runAgentLoop(ctx context.Context) {
 					return map[string]any{"ok": false, "code": "INVALID_CREDENTIALS", "message": verifyErr.Error()}
 				}
 			}
+			uninstallVerified.Store(true)
 			return map[string]any{"ok": true}
 		},
 		UninstallFinish: func() map[string]any {
+			if !uninstallVerified.Load() {
+				return map[string]any{"ok": false, "code": "VERIFICATION_REQUIRED", "message": "Owner verification is required before finishing uninstall."}
+			}
 			return map[string]any{"ok": true}
 		},
 		MemberLogin: func(username, pin string) map[string]any {
