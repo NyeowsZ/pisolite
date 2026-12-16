@@ -210,9 +210,7 @@ export function BottomNav({
               onPress={() => navigateTab("home", "/" as Href)}
               accessibilityRole="tab"
               accessibilityState={{ selected: activeTab === "home" }}
-              className={`h-12 w-full items-center justify-center gap-0.5 rounded-full ${
-                activeTab === "home" ? "bg-primary/10" : ""
-              }`}
+              className="h-12 w-full items-center justify-center gap-0.5 rounded-full"
             >
               {activeTab === "home" ? (
                 <ComputerDesktopSolid size={20} color={ACTIVE_ICON_COLOR} />
@@ -236,9 +234,7 @@ export function BottomNav({
               onPress={() => navigateTab("sales", "/sales" as Href)}
               accessibilityRole="tab"
               accessibilityState={{ selected: activeTab === "sales" }}
-              className={`h-12 w-full items-center justify-center gap-0.5 rounded-full ${
-                activeTab === "sales" ? "bg-primary/10" : ""
-              }`}
+              className="h-12 w-full items-center justify-center gap-0.5 rounded-full"
             >
               {activeTab === "sales" ? (
                 <BanknotesSolid size={20} color={ACTIVE_ICON_COLOR} />
@@ -262,9 +258,7 @@ export function BottomNav({
               onPress={() => navigateTab("customers", "/customers" as Href)}
               accessibilityRole="tab"
               accessibilityState={{ selected: activeTab === "customers" }}
-              className={`h-12 w-full items-center justify-center gap-0.5 rounded-full ${
-                activeTab === "customers" ? "bg-primary/10" : ""
-              }`}
+              className="h-12 w-full items-center justify-center gap-0.5 rounded-full"
             >
               {activeTab === "customers" ? (
                 <UsersSolid size={20} color={ACTIVE_ICON_COLOR} />
