@@ -21,8 +21,8 @@ import {
   type FilterPillOption,
 } from "../common/FilterPillBar";
 import { ShopKpiHeroCard } from "../home/ShopKpiHeroCard";
-import { QuickActionsRow } from "../home/QuickActionsRow";
 import { HomeSkeleton } from "../home/HomeSkeleton";
+import { OwnerActionsSheet } from "../modals/OwnerActionsSheet";
 import { ownerApi } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-context";
 import { offlineGrantQueue } from "../../lib/offline-store";
@@ -59,6 +59,7 @@ export function HomeScreen() {
 
   const [pendingGrantsCount, setPendingGrantsCount] = useState(0);
   const [selectedPcId, setSelectedPcId] = useState<string | null>(null);
+  const [actionsSheetOpen, setActionsSheetOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<PcStatusFilter>("all");
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -216,32 +217,21 @@ export function HomeScreen() {
         subtitle="Live PC Dashboard"
         showLogo
         rightElement={
-          <>
-            <AnimatedPressable
-              onPress={() => {
-                if (!realtime.isRealtimeSubscribed) {
-                  realtime.reconnect();
-                }
-              }}
-              className={`rounded-full px-3 py-1 ${REALTIME_BG_CLASS[realtimeBadge.tone]}`}
-              accessibilityLabel={`Connection status: ${realtimeBadge.label}`}
+          <AnimatedPressable
+            onPress={() => {
+              if (!realtime.isRealtimeSubscribed) {
+                realtime.reconnect();
+              }
+            }}
+            className={`rounded-full px-3 py-1 ${REALTIME_BG_CLASS[realtimeBadge.tone]}`}
+            accessibilityLabel={`Connection status: ${realtimeBadge.label}`}
+          >
+            <Text
+              className={`text-xs font-semibold ${REALTIME_TEXT_CLASS[realtimeBadge.tone]}`}
             >
-              <Text
-                className={`text-xs font-semibold ${REALTIME_TEXT_CLASS[realtimeBadge.tone]}`}
-              >
-                {realtimeBadge.label}
-              </Text>
-            </AnimatedPressable>
-
-            <AnimatedPressable
-              onPress={() => void logout()}
-              className="min-h-[32px] items-center justify-center rounded-input border border-primary-foreground/25 bg-primary-foreground/15 px-2.5 py-1"
-            >
-              <Text className="text-xs font-semibold text-primary-foreground">
-                Sign Out
-              </Text>
-            </AnimatedPressable>
-          </>
+              {realtimeBadge.label}
+            </Text>
+          </AnimatedPressable>
         }
       />
 
@@ -256,7 +246,7 @@ export function HomeScreen() {
           />
         }
       >
-        {/* Category 2: Shop Snapshot (Hero KPI Card) */}
+        {/* Shop Snapshot (Hero KPI Card) */}
         <View className="px-4 pt-4">
           <ShopKpiHeroCard
             kpis={kpis}
@@ -264,19 +254,7 @@ export function HomeScreen() {
           />
         </View>
 
-        {/* Category 3: Quick Actions Strip */}
-        <View className="mt-4">
-          <QuickActionsRow
-            pendingGrantsCount={pendingGrantsCount}
-            onOpenOfflineCodes={() => router.push("/offline" as Href)}
-            onOpenAddPc={() => router.push("/add-pc" as Href)}
-            onOpenCustomers={() => router.push("/customers" as Href)}
-            onOpenSales={() => router.push("/sales" as Href)}
-            onOpenSettings={() => router.push("/settings" as Href)}
-          />
-        </View>
-
-        {/* Category 4: PC Status Filter Bar */}
+        {/* PC Status Filter Bar */}
         <View className="mt-5">
           <View className="mb-2.5 flex-row items-center justify-between px-4">
             <Text className="text-base font-semibold text-foreground">
@@ -394,8 +372,26 @@ export function HomeScreen() {
         }}
       />
 
-      {/* Category 7: Floating Bottom Navigation */}
-      <BottomNav activeTab="home" />
+      {/* Owner Quick Actions FAB Sheet */}
+      <OwnerActionsSheet
+        visible={actionsSheetOpen}
+        pendingGrantsCount={pendingGrantsCount}
+        isRealtimeLive={realtime.isRealtimeSubscribed}
+        onClose={() => setActionsSheetOpen(false)}
+        onAddPc={() => router.push("/add-pc" as Href)}
+        onOpenOfflineCodes={() => router.push("/offline" as Href)}
+        onOpenSettings={() => router.push("/settings" as Href)}
+        onRefresh={() => void handleRefresh()}
+        onReconnectRealtime={() => realtime.reconnect()}
+        onSignOut={() => void logout()}
+      />
+
+      {/* 3-Tab Floating Bottom Nav + Actions FAB */}
+      <BottomNav
+        activeTab="home"
+        onPressFab={() => setActionsSheetOpen(true)}
+        fabBadgeCount={pendingGrantsCount}
+      />
     </View>
   );
 }

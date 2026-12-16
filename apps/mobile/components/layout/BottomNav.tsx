@@ -4,15 +4,21 @@ import { useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnimatedPressable } from "../common/AnimatedPressable";
 
-export type OwnerNavTab = "home" | "sales" | "customers" | "settings";
+export type OwnerNavTab = "home" | "sales" | "customers";
 
 export interface BottomNavProps {
   activeTab: OwnerNavTab;
+  onPressFab: () => void;
+  fabBadgeCount?: number;
 }
 
 const supportsBoxShadow = Platform.OS !== "android" || Platform.Version >= 28;
 
-export function BottomNav({ activeTab }: BottomNavProps) {
+export function BottomNav({
+  activeTab,
+  onPressFab,
+  fabBadgeCount = 0,
+}: BottomNavProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -24,125 +30,109 @@ export function BottomNav({ activeTab }: BottomNavProps) {
   return (
     <View
       pointerEvents="box-none"
-      className="absolute left-4 right-4 flex-row items-end px-2.5 pb-2"
+      className="absolute left-4 right-4 flex-row items-center gap-3"
       style={{
-        bottom: Math.max(insets.bottom, 12),
-        height: 80,
+        bottom: Math.max(insets.bottom, 14),
         zIndex: 50,
         elevation: 10,
       }}
     >
-      {/* Floating pill background */}
+      {/* 3-Category Floating Pill Bar */}
       <View
-        pointerEvents="none"
-        className="absolute bottom-0 left-0 right-0 h-[64px] rounded-full border border-border bg-surface"
+        className="h-[60px] flex-1 flex-row items-center rounded-full border border-border bg-surface px-2"
         style={
           supportsBoxShadow
             ? ({ boxShadow: "0px 8px 16px rgba(9, 9, 11, 0.10)" } as object)
             : { elevation: 4 }
         }
-      />
-
-      {/* Home */}
-      <View className="flex-1 items-center">
-        <AnimatedPressable
-          onPress={() => navigateTab("home", "/" as Href)}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === "home" }}
-          className="h-12 w-full items-center justify-center"
-        >
-          <Text
-            className={`text-xs ${
-              activeTab === "home"
-                ? "font-bold text-primary"
-                : "font-medium text-muted-foreground"
+      >
+        <View className="flex-1 items-center">
+          <AnimatedPressable
+            onPress={() => navigateTab("home", "/" as Href)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === "home" }}
+            className={`h-11 w-full items-center justify-center rounded-full ${
+              activeTab === "home" ? "bg-primary/10" : ""
             }`}
           >
-            Home
-          </Text>
-        </AnimatedPressable>
-      </View>
+            <Text
+              className={`text-xs ${
+                activeTab === "home"
+                  ? "font-bold text-primary"
+                  : "font-medium text-muted-foreground"
+              }`}
+            >
+              PCs
+            </Text>
+          </AnimatedPressable>
+        </View>
 
-      {/* Sales */}
-      <View className="flex-1 items-center">
-        <AnimatedPressable
-          onPress={() => navigateTab("sales", "/sales" as Href)}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === "sales" }}
-          className="h-12 w-full items-center justify-center"
-        >
-          <Text
-            className={`text-xs ${
-              activeTab === "sales"
-                ? "font-bold text-primary"
-                : "font-medium text-muted-foreground"
+        <View className="flex-1 items-center">
+          <AnimatedPressable
+            onPress={() => navigateTab("sales", "/sales" as Href)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === "sales" }}
+            className={`h-11 w-full items-center justify-center rounded-full ${
+              activeTab === "sales" ? "bg-primary/10" : ""
             }`}
           >
-            Sales
-          </Text>
-        </AnimatedPressable>
+            <Text
+              className={`text-xs ${
+                activeTab === "sales"
+                  ? "font-bold text-primary"
+                  : "font-medium text-muted-foreground"
+              }`}
+            >
+              Sales
+            </Text>
+          </AnimatedPressable>
+        </View>
+
+        <View className="flex-1 items-center">
+          <AnimatedPressable
+            onPress={() => navigateTab("customers", "/customers" as Href)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === "customers" }}
+            className={`h-11 w-full items-center justify-center rounded-full ${
+              activeTab === "customers" ? "bg-primary/10" : ""
+            }`}
+          >
+            <Text
+              className={`text-xs ${
+                activeTab === "customers"
+                  ? "font-bold text-primary"
+                  : "font-medium text-muted-foreground"
+              }`}
+            >
+              Members
+            </Text>
+          </AnimatedPressable>
+        </View>
       </View>
 
-      {/* Center FAB: + Add PC */}
+      {/* Dedicated Actions FAB */}
       <AnimatedPressable
         accessibilityRole="button"
-        accessibilityLabel="Add PC"
-        onPress={() => router.push("/add-pc" as Href)}
-        className="w-[72px] items-center gap-1"
+        accessibilityLabel="Open quick actions"
+        onPress={onPressFab}
+        className="relative h-[56px] w-[56px] items-center justify-center rounded-full bg-primary"
+        style={
+          supportsBoxShadow
+            ? ({ boxShadow: "0px 6px 14px rgba(124, 58, 237, 0.30)" } as object)
+            : { elevation: 5 }
+        }
       >
-        <View
-          className="h-[52px] w-[52px] items-center justify-center rounded-full bg-primary"
-          style={
-            supportsBoxShadow
-              ? ({ boxShadow: "0px 4px 10px rgba(124, 58, 237, 0.28)" } as object)
-              : { elevation: 4 }
-          }
-        >
-          <View className="absolute h-[2px] w-5 rounded-full bg-primary-foreground" />
-          <View className="absolute h-5 w-[2px] rounded-full bg-primary-foreground" />
-        </View>
-        <Text className="text-[10px] font-semibold text-primary">Add PC</Text>
+        <View className="absolute h-[2.5px] w-5 rounded-full bg-primary-foreground" />
+        <View className="absolute h-5 w-[2.5px] rounded-full bg-primary-foreground" />
+
+        {fabBadgeCount > 0 ? (
+          <View className="absolute -top-1 -right-1 min-w-[20px] items-center justify-center rounded-full border border-surface bg-warning px-1 py-0.5">
+            <Text className="text-[10px] font-bold font-mono tabular-nums text-warning-foreground">
+              {fabBadgeCount}
+            </Text>
+          </View>
+        ) : null}
       </AnimatedPressable>
-
-      {/* Customers */}
-      <View className="flex-1 items-center">
-        <AnimatedPressable
-          onPress={() => navigateTab("customers", "/customers" as Href)}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === "customers" }}
-          className="h-12 w-full items-center justify-center"
-        >
-          <Text
-            className={`text-xs ${
-              activeTab === "customers"
-                ? "font-bold text-primary"
-                : "font-medium text-muted-foreground"
-            }`}
-          >
-            Members
-          </Text>
-        </AnimatedPressable>
-      </View>
-
-      {/* Settings */}
-      <View className="flex-1 items-center">
-        <AnimatedPressable
-          onPress={() => navigateTab("settings", "/settings" as Href)}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === "settings" }}
-          className="h-12 w-full items-center justify-center"
-        >
-          <Text
-            className={`text-xs ${
-              activeTab === "settings"
-                ? "font-bold text-primary"
-                : "font-medium text-muted-foreground"
-            }`}
-          >
-            Settings
-          </Text>
-        </AnimatedPressable>
-      </View>
     </View>
   );
 }
