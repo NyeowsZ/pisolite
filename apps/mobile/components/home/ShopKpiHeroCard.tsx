@@ -1,9 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
-import {
-  BanknotesIcon,
-  ChevronRightIcon,
-} from "react-native-heroicons/outline";
+import { ChevronRightIcon } from "react-native-heroicons/outline";
 import { AnimatedPressable } from "../common/AnimatedPressable";
 import { CARD_SHADOW } from "../common/cardStyles";
 import {
@@ -44,15 +41,16 @@ export function ShopKpiHeroCard({
         className="flex-row items-center justify-between gap-3"
       >
         <View className="flex-1">
-          <View className="flex-row items-center gap-1.5">
-            <BanknotesIcon size={15} color="#7C3AED" strokeWidth={2} />
-            <Text className="text-xs font-medium text-muted-foreground">
-              Today&apos;s Cash Sales
-            </Text>
-          </View>
+          <Text className="text-xs font-medium text-muted-foreground">
+            Today&apos;s Cash Sales
+          </Text>
           <Text
             numberOfLines={1}
-            className="mt-1 text-3xl font-bold font-mono tabular-nums tracking-tight text-foreground"
+            className={`mt-1 text-3xl font-bold font-mono tabular-nums tracking-tight ${
+              kpis.todayRevenuePesos === 0
+                ? "text-muted-foreground/50"
+                : "text-foreground"
+            }`}
           >
             {formatPeso(kpis.todayRevenuePesos)}
           </Text>
@@ -72,12 +70,16 @@ export function ShopKpiHeroCard({
           accessibilityState={{ selected: activeFilter === "in_use" }}
           className={`flex-1 items-center rounded-input py-1.5 ${
             activeFilter === "in_use" ? "bg-success/10" : ""
-          }`}
+          } ${kpis.inUsePcs === 0 ? "opacity-55" : ""}`}
         >
           <Text className="text-[11px] font-medium text-muted-foreground">
             Active
           </Text>
-          <Text className="mt-0.5 text-base font-bold font-mono tabular-nums text-success">
+          <Text
+            className={`mt-0.5 text-base font-bold font-mono tabular-nums ${
+              kpis.inUsePcs === 0 ? "text-muted-foreground" : "text-success"
+            }`}
+          >
             {kpis.inUsePcs}
           </Text>
         </AnimatedPressable>
@@ -88,12 +90,16 @@ export function ShopKpiHeroCard({
           accessibilityState={{ selected: activeFilter === "locked" }}
           className={`flex-1 items-center rounded-input py-1.5 ${
             activeFilter === "locked" ? "bg-primary/10" : ""
-          }`}
+          } ${readyPcs === 0 ? "opacity-55" : ""}`}
         >
           <Text className="text-[11px] font-medium text-muted-foreground">
             Ready
           </Text>
-          <Text className="mt-0.5 text-base font-bold font-mono tabular-nums text-foreground">
+          <Text
+            className={`mt-0.5 text-base font-bold font-mono tabular-nums ${
+              readyPcs === 0 ? "text-muted-foreground" : "text-foreground"
+            }`}
+          >
             {readyPcs}
           </Text>
         </AnimatedPressable>
@@ -104,12 +110,16 @@ export function ShopKpiHeroCard({
           accessibilityState={{ selected: activeFilter === "paused" }}
           className={`flex-1 items-center rounded-input py-1.5 ${
             activeFilter === "paused" ? "bg-warning/10" : ""
-          }`}
+          } ${kpis.pausedPcs === 0 ? "opacity-55" : ""}`}
         >
           <Text className="text-[11px] font-medium text-muted-foreground">
             Paused
           </Text>
-          <Text className="mt-0.5 text-base font-bold font-mono tabular-nums text-warning">
+          <Text
+            className={`mt-0.5 text-base font-bold font-mono tabular-nums ${
+              kpis.pausedPcs === 0 ? "text-muted-foreground" : "text-warning"
+            }`}
+          >
             {kpis.pausedPcs}
           </Text>
         </AnimatedPressable>
@@ -120,7 +130,7 @@ export function ShopKpiHeroCard({
           accessibilityState={{ selected: activeFilter === "offline" }}
           className={`flex-1 items-center rounded-input py-1.5 ${
             activeFilter === "offline" ? "bg-muted" : ""
-          }`}
+          } ${kpis.offlinePcs === 0 ? "opacity-55" : ""}`}
         >
           <Text className="text-[11px] font-medium text-muted-foreground">
             Offline
