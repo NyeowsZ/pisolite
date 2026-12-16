@@ -93,6 +93,11 @@ func runAgentLoop(ctx context.Context) {
 	}
 	apiBaseURL := os.Getenv("PISOLITE_API_BASE_URL")
 	if apiBaseURL == "" {
+		if agentCfg, err := config.LoadAgentConfig(dataDir); err == nil && agentCfg.APIBaseURL != "" {
+			apiBaseURL = agentCfg.APIBaseURL
+		}
+	}
+	if apiBaseURL == "" {
 		apiBaseURL = defaultAPIBaseURL
 	}
 

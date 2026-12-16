@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PisoLite PC Agent Setup</title>
+  <style id="tailwind-inline">/*__TAILWIND_CSS__*/</style>
+</head>
+<body class="h-screen overflow-hidden bg-background text-foreground font-sans text-sm antialiased select-none">
+  <div class="flex h-screen flex-col">
+    <!-- Main Split Area: Classic Modern Setup Wizard (Left Sidebar + Right Content) -->
+    <div class="flex flex-1 min-h-0">
+      <!-- Left Sidebar -->
+      <aside class="w-56 shrink-0 bg-muted border-r border-border p-5 flex flex-col justify-between">
+        <div class="space-y-6">
+          <!-- Brand -->
+          <div class="flex items-center gap-3">
+            <img id="brandLogo" alt="PisoLite" class="w-10 h-10 rounded-input object-cover shrink-0" />
+            <div class="min-w-0">
+              <div class="text-base font-bold tracking-tight text-foreground leading-tight">PisoLite</div>
+              <div class="text-xs text-muted-foreground">PC Agent Setup</div>
+            </div>
+          </div>
+
+          <!-- Vertical Stepper -->
+          <nav class="space-y-1.5" aria-label="Setup steps">
+            <div data-step-ind="0" class="step-item flex items-center gap-3 px-2.5 py-2 rounded-input transition-colors">
+              <span class="step-num w-6 h-6 rounded-full font-mono tabular-nums text-xs font-semibold flex items-center justify-center shrink-0">1</span>
+              <div class="min-w-0">
+                <div class="step-label text-xs font-semibold leading-tight">Customize</div>
+                <div class="text-[11px] text-muted-foreground">Server, folder &amp; options</div>
+              </div>
+            </div>
+            <div data-step-ind="1" class="step-item flex items-center gap-3 px-2.5 py-2 rounded-input transition-colors">
+              <span class="step-num w-6 h-6 rounded-full font-mono tabular-nums text-xs font-semibold flex items-center justify-center shrink-0">2</span>
+              <div class="min-w-0">
+                <div class="step-label text-xs font-semibold leading-tight">Pre-Flight Check</div>
+                <div class="text-[11px] text-muted-foreground">System requirements</div>
+              </div>
+            </div>
+            <div data-step-ind="2" class="step-item flex items-center gap-3 px-2.5 py-2 rounded-input transition-colors">
+              <span class="step-num w-6 h-6 rounded-full font-mono tabular-nums text-xs font-semibold flex items-center justify-center shrink-0">3</span>
+              <div class="min-w-0">
+                <div class="step-label text-xs font-semibold leading-tight">Install</div>
+                <div class="text-[11px] text-muted-foreground">Deploy &amp; start service</div>
+              </div>
+            </div>
+          </nav>
+        </div>
+      </aside>
+
+      <!-- Right Content Pane -->
+      <main class="flex-1 min-w-0 bg-surface p-6 overflow-y-auto flex flex-col">
+        <!-- Step 0: Customize -->
+        <section id="panel-0" class="step-panel animate-step flex flex-col gap-4">
+          <div>
+            <h1 class="text-xl font-semibold tracking-tight text-foreground">Customize Installation</h1>
+            <p class="text-xs text-muted-foreground mt-0.5">Configure the server, destination folder, and Windows service options.</p>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="editApiUrl" class="block text-xs font-medium text-muted-foreground">Server URL</label>
+            <div class="flex gap-2">
+              <input id="editApiUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-shop.vercel.app"
+                class="flex-1 h-9 px-3 rounded-input bg-surface-elevated border border-border text-foreground font-mono text-xs shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/25 transition-all" />
+              <button id="btnCheckApi" type="button"
+                class="hidden h-9 px-3.5 rounded-input bg-surface border border-border text-primary text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer shrink-0">
+                Verify
+              </button>
+            </div>
+            <div id="apiOverrideRow" class="hidden items-center justify-between gap-2 pt-0.5">
+              <span id="apiHealthStatus" class="text-[11px] text-muted-foreground">Checking server connection...</span>
+              <button id="btnResetApi" type="button"
+                class="text-[11px] text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors cursor-pointer shrink-0">
+                Use default server
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="editDir" class="block text-xs font-medium text-muted-foreground">Destination Folder</label>
+            <div class="flex gap-2">
+              <input id="editDir" type="text" autocomplete="off" spellcheck="false"
+                class="flex-1 h-9 px-3 rounded-input bg-surface-elevated border border-border text-foreground font-mono text-xs shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/25 transition-all" />
+              <button id="btnBrowse" type="button"
+                class="h-9 px-3.5 rounded-input bg-surface border border-border text-primary text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] transition-all cursor-pointer">
+                Browse...
+              </button>
+            </div>
+            <div id="diskSpaceInfo" class="text-[11px] font-mono tabular-nums text-muted-foreground pt-0.5"></div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-xs font-medium text-muted-foreground">Installation Options</div>
+            <div class="rounded-card border border-border bg-surface divide-y divide-border-subtle overflow-hidden">
+              <label class="flex items-start gap-3 px-4 py-3 hover:bg-background transition-colors cursor-pointer">
+                <input id="chkService" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-primary shrink-0 cursor-pointer" />
+                <div>
+                  <div class="text-xs font-medium text-foreground">Register PisoLite Windows Service</div>
+                  <div class="text-[11px] text-muted-foreground">Automatically start the PC agent when Windows boots.</div>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 px-4 py-3 hover:bg-background transition-colors cursor-pointer">
+                <input id="chkUninst" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-primary shrink-0 cursor-pointer" />
+                <div>
+                  <div class="text-xs font-medium text-foreground">Register in Windows Apps &amp; Features</div>
+                  <div class="text-[11px] text-muted-foreground">Adds an uninstall entry with owner authentication.</div>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 px-4 py-3 hover:bg-background transition-colors cursor-pointer">
+                <input id="chkWebView2" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-primary shrink-0 cursor-pointer" />
+                <div>
+                  <div class="text-xs font-medium text-foreground">Install Edge WebView2 Runtime if missing</div>
+                  <div class="text-[11px] text-muted-foreground">Runs the embedded Evergreen bootstrapper when needed.</div>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 px-4 py-3 hover:bg-background transition-colors cursor-pointer">
+                <input id="chkStartSvc" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-primary shrink-0 cursor-pointer" />
+                <div>
+                  <div class="text-xs font-medium text-foreground">Start PisoLite service immediately</div>
+                  <div class="text-[11px] text-muted-foreground">Launches the lockscreen/pairing UI right after setup finishes.</div>
+                </div>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Step 1: Pre-Flight -->
+        <section id="panel-1" class="step-panel hidden animate-step flex-col gap-4">
+          <div>
+            <h1 class="text-xl font-semibold tracking-tight text-foreground">Pre-Flight System Check</h1>
+            <p class="text-xs text-muted-foreground mt-0.5">Verifying system requirements and destination drive before installing.</p>
+          </div>
+
+          <div class="rounded-card border border-border bg-surface overflow-hidden">
+            <div id="checkList" class="divide-y divide-border-subtle">
+              <div class="py-10 flex items-center justify-center gap-2.5 text-xs text-muted-foreground">
+                <span class="w-4 h-4 rounded-full border-2 border-border border-t-primary animate-spin"></span>
+                Running pre-flight checks...
+              </div>
+            </div>
+          </div>
+
+          <label id="freezeBanner" class="hidden items-center gap-2.5 px-3.5 py-3 rounded-input bg-warning/10 border border-border text-xs text-foreground cursor-pointer">
+            <input id="chkFreeze" type="checkbox" class="w-4 h-4 accent-primary shrink-0 cursor-pointer" />
+            <span id="freezeText" class="font-medium">I confirm this PC is currently THAWED before installing.</span>
+          </label>
+        </section>
+
+        <!-- Step 2: Installing / Complete -->
+        <section id="panel-2" class="step-panel hidden animate-step flex-col gap-4 h-full">
+          <div>
+            <h1 id="installHeading" class="text-xl font-semibold tracking-tight text-foreground">Installing PisoLite...</h1>
+            <p id="installSub" class="text-xs text-muted-foreground mt-0.5">Please wait while the agent and display UI are installed.</p>
+          </div>
+
+          <div class="rounded-card border border-border bg-surface px-4 py-3.5 flex items-center justify-between gap-3">
+            <span id="progressLabel" class="text-xs font-medium text-foreground truncate">Preparing installation...</span>
+            <span id="installStateIcon" class="shrink-0 flex items-center justify-center">
+              <span class="w-5 h-5 rounded-full border-2 border-border border-t-primary animate-spin"></span>
+            </span>
+          </div>
+
+          <div id="logBox" class="flex-1 min-h-44 rounded-card border border-border bg-surface p-3.5 font-mono text-[11px] leading-relaxed text-muted-foreground overflow-y-auto whitespace-pre-wrap select-text"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Classic Modern Setup Wizard Footer Bar -->
+    <footer class="bg-background border-t border-border px-5 py-3 flex items-center justify-between gap-3">
+      <div>
+        <button id="btnRecheck" type="button"
+          class="h-9 px-3.5 rounded-input bg-surface border border-border text-foreground text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer">
+          Re-check
+        </button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnBack" type="button" disabled
+          class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-input bg-surface border border-border text-foreground text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15.75 19.5 8.25 12l7.5-7.5" />
+          </svg>
+          <span>Back</span>
+        </button>
+        <button id="btnNext" type="button" disabled
+          class="inline-flex items-center gap-1.5 h-9 px-4 rounded-input bg-primary text-primary-foreground text-xs font-medium shadow-xs hover:bg-primary-hover active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer">
+          <span id="btnNextLabel">Next</span>
+          <svg id="btnNextIcon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+          </svg>
+        </button>
+        <button id="btnCancel" type="button"
+          class="h-9 px-4 rounded-input text-muted-foreground hover:text-foreground hover:bg-muted text-xs font-medium disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer">
+          Cancel
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const state = {
+      step: 0,
+      checking: false,
+      installing: false,
+      installDone: false,
+      installOK: false,
+      report: null,
+      defaultApiUrl: 'http://localhost:3000',
+      apiChecking: false,
+      apiHealthOK: true,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function statusIcon(status) {
+      if (status === 'PASS') {
+        return `<svg class="w-5 h-5 text-success shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Passed"><path d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>`;
+      }
+      if (status === 'WARN') {
+        return `<svg class="w-5 h-5 text-warning shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Warning"><path d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" /></svg>`;
+      }
+      return `<svg class="w-5 h-5 text-destructive shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Failed"><path d="m9.75 9.75 4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>`;
+    }
+
+    function updateStepper() {
+      document.querySelectorAll('.step-item').forEach((el) => {
+        const idx = Number(el.dataset.stepInd);
+        const num = el.querySelector('.step-num');
+        const label = el.querySelector('.step-label');
+        const isDone = idx < state.step || (state.step === 2 && state.installDone && state.installOK && idx === 2);
+        const isActive = idx === state.step && !isDone;
+
+        el.className = 'step-item flex items-center gap-3 px-2.5 py-2 rounded-input transition-colors ' +
+          (isActive ? 'bg-surface border border-border shadow-xs' : '');
+
+        num.className = 'step-num w-6 h-6 rounded-full font-mono tabular-nums text-xs font-semibold flex items-center justify-center shrink-0 ' +
+          (isDone ? 'bg-success/15 text-success' : isActive ? 'bg-primary text-primary-foreground' : 'bg-surface border border-border text-muted-foreground');
+
+        label.className = 'step-label text-xs font-semibold leading-tight ' +
+          (isActive || isDone ? 'text-foreground' : 'text-muted-foreground');
+      });
+    }
+
+    function updateButtons() {
+      $('btnRecheck').classList.toggle('hidden', state.step !== 1);
+      $('btnRecheck').disabled = state.checking;
+
+      $('btnBack').disabled = state.step !== 1;
+      $('btnCancel').disabled = state.installing;
+
+      if (state.step === 0) {
+        $('btnNextLabel').textContent = 'Next';
+        $('btnNextIcon').classList.remove('hidden');
+        $('btnNext').disabled = state.apiChecking;
+        const needsVerify = !state.apiHealthOK;
+        $('btnNext').classList.toggle('opacity-45', needsVerify);
+        $('btnNext').classList.toggle('cursor-not-allowed', needsVerify);
+        $('btnNext').classList.toggle('cursor-pointer', !needsVerify);
+      } else if (state.step === 1) {
+        $('btnNext').classList.remove('opacity-45', 'cursor-not-allowed');
+        $('btnNext').classList.add('cursor-pointer');
+        $('btnNextLabel').textContent = 'Install';
+        $('btnNextIcon').classList.add('hidden');
+        const rep = state.report;
+        let canProceed = !!rep && !state.checking && !rep.hasBlockingFailures;
+        if (canProceed && rep.freezeDetected && !$('chkFreeze').checked) canProceed = false;
+        $('btnNext').disabled = !canProceed;
+      } else if (state.step === 2) {
+        $('btnNext').classList.remove('opacity-45', 'cursor-not-allowed');
+        $('btnNext').classList.add('cursor-pointer');
+        $('btnNextIcon').classList.add('hidden');
+        if (state.installDone) {
+          $('btnNextLabel').textContent = 'Finish';
+          $('btnNext').disabled = false;
+          $('btnCancel').disabled = true;
+        } else {
+          $('btnNextLabel').textContent = 'Installing...';
+          $('btnNext').disabled = true;
+        }
+      }
+    }
+
+    function showStep(step) {
+      state.step = step;
+      document.querySelectorAll('.step-panel').forEach((p, idx) => {
+        p.classList.toggle('hidden', idx !== step);
+        p.classList.toggle('flex', idx === step);
+      });
+      updateStepper();
+      updateButtons();
+    }
+
+    async function runPreFlight() {
+      if (state.checking) return;
+      state.checking = true;
+      $('checkList').innerHTML = `
+        <div class="py-10 flex items-center justify-center gap-2.5 text-xs text-muted-foreground">
+          <span class="w-4 h-4 rounded-full border-2 border-border border-t-primary animate-spin"></span>
+          Running pre-flight checks...
+        </div>`;
+      $('freezeBanner').classList.add('hidden');
+      $('freezeBanner').classList.remove('flex');
+      updateButtons();
+
+      try {
+        const apiUrl = $('editApiUrl').value.trim();
+        const installDir = $('editDir').value.trim();
+        const rep = await window.setupRunPreFlight(apiUrl, installDir);
+        state.report = rep;
+        renderChecks(rep);
+      } catch (err) {
+        $('checkList').innerHTML = `<div class="px-4 py-3 flex items-center justify-between gap-3"><div class="min-w-0"><div class="text-xs font-medium text-foreground">Pre-Flight Error</div><div class="text-[11px] text-muted-foreground">${String(err)}</div></div>${statusIcon('FAIL')}</div>`;
+      } finally {
+        state.checking = false;
+        updateButtons();
+      }
+    }
+
+    function renderChecks(rep) {
+      const list = $('checkList');
+      list.innerHTML = '';
+      for (const c of rep.checks || []) {
+        const row = document.createElement('div');
+        row.className = 'px-4 py-2.5 flex items-center justify-between gap-3';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="check-name text-xs font-medium text-foreground"></div>
+            <div class="check-msg text-[11px] text-muted-foreground"></div>
+          </div>
+          ${statusIcon(c.status)}
+        `;
+        row.querySelector('.check-name').textContent = c.name;
+        row.querySelector('.check-msg').textContent = c.message;
+        list.appendChild(row);
+      }
+
+      if (rep.freezeDetected) {
+        $('freezeText').textContent = `I confirm this PC is currently THAWED (${rep.freezeToolName || 'freeze tool'} detected).`;
+        $('chkFreeze').checked = false;
+        $('freezeBanner').classList.remove('hidden');
+        $('freezeBanner').classList.add('flex');
+      }
+    }
+
+    window.__onInstallProgress = function (pct, msg) {
+      if (msg) {
+        $('progressLabel').textContent = msg;
+        const box = $('logBox');
+        box.textContent += (box.textContent ? '\n' : '') + msg;
+        box.scrollTop = box.scrollHeight;
+      }
+    };
+
+    window.__onInstallDone = function (ok) {
+      state.installing = false;
+      state.installDone = true;
+      state.installOK = !!ok;
+
+      if (ok) {
+        $('installHeading').textContent = 'Installation Complete';
+        $('installSub').textContent = 'PisoLite PC Agent is ready. The lockscreen/pairing UI will appear shortly.';
+        $('installStateIcon').innerHTML = `<span class="animate-step inline-flex">${statusIcon('PASS')}</span>`;
+      } else {
+        $('installHeading').textContent = 'Installation Failed';
+        $('installSub').textContent = 'Review the installation log below for details.';
+        $('installStateIcon').innerHTML = `<span class="animate-step inline-flex">${statusIcon('FAIL')}</span>`;
+      }
+      updateStepper();
+      updateButtons();
+    };
+
+    async function startInstall() {
+      state.installing = true;
+      state.installDone = false;
+      state.installOK = false;
+      $('logBox').textContent = '';
+      $('progressLabel').textContent = 'Starting installation...';
+      $('installHeading').textContent = 'Installing PisoLite...';
+      $('installSub').textContent = 'Please wait while the agent and display UI are installed.';
+      $('installStateIcon').innerHTML = '<span class="w-5 h-5 rounded-full border-2 border-border border-t-primary animate-spin"></span>';
+
+      showStep(2);
+
+      const opts = {
+        installDir: $('editDir').value.trim(),
+        apiBaseUrl: $('editApiUrl').value.trim(),
+        doService: $('chkService').checked,
+        doUninst: $('chkUninst').checked,
+        doWebView2: $('chkWebView2').checked,
+        doStartSvc: $('chkStartSvc').checked,
+      };
+
+      try {
+        await window.setupStartInstall(opts);
+      } catch (err) {
+        window.__onInstallProgress(0, 'ERROR: ' + String(err));
+        window.__onInstallDone(false);
+      }
+    }
+
+    function normalizeUrl(u) {
+      return (u || '').trim().replace(/\/+$/, '');
+    }
+
+    function isCustomApiUrl() {
+      return normalizeUrl($('editApiUrl').value) !== normalizeUrl(state.defaultApiUrl);
+    }
+
+    function clearVerifyError() {
+      const btn = $('btnCheckApi');
+      btn.classList.remove('border-destructive', 'text-destructive', 'animate-shake');
+      btn.classList.add('border-border', 'text-primary');
+    }
+
+    function nudgeVerifyButton() {
+      const btn = $('btnCheckApi');
+      btn.classList.remove('border-border', 'text-primary', 'animate-shake');
+      void btn.offsetWidth;
+      btn.classList.add('border-destructive', 'text-destructive', 'animate-shake');
+      $('apiHealthStatus').className = 'text-[11px] font-medium text-destructive';
+      $('apiHealthStatus').textContent = 'Please click Verify to confirm server health (200 OK) before installing.';
+    }
+
+    async function verifyApi(silent) {
+      clearVerifyError();
+      const target = normalizeUrl($('editApiUrl').value);
+      const custom = isCustomApiUrl();
+      $('btnResetApi').classList.toggle('hidden', !custom);
+
+      state.apiChecking = true;
+      if (!silent) {
+        state.apiHealthOK = false;
+        $('btnCheckApi').classList.remove('hidden');
+        $('btnCheckApi').disabled = true;
+        $('apiOverrideRow').classList.remove('hidden');
+        $('apiOverrideRow').classList.add('flex');
+        $('apiHealthStatus').className = 'text-[11px] text-muted-foreground';
+        $('apiHealthStatus').textContent = 'Checking server health (/api/health)...';
+        updateButtons();
+      }
+
+      try {
+        const res = await window.setupCheckAPIHealth(target);
+        if (normalizeUrl($('editApiUrl').value) !== target) return;
+        state.apiHealthOK = !!res.ok;
+        if (res.ok && silent && !custom) {
+          $('btnCheckApi').classList.add('hidden');
+          $('apiOverrideRow').classList.add('hidden');
+          $('apiOverrideRow').classList.remove('flex');
+        } else {
+          $('btnCheckApi').classList.remove('hidden');
+          $('apiOverrideRow').classList.remove('hidden');
+          $('apiOverrideRow').classList.add('flex');
+          $('apiHealthStatus').className = res.ok
+            ? 'text-[11px] font-medium text-success'
+            : 'text-[11px] font-medium text-destructive';
+          $('apiHealthStatus').textContent = res.message || (res.ok ? 'PisoLite server verified (200 OK).' : 'Health check failed.');
+        }
+      } catch (err) {
+        state.apiHealthOK = false;
+        $('btnCheckApi').classList.remove('hidden');
+        $('apiOverrideRow').classList.remove('hidden');
+        $('apiOverrideRow').classList.add('flex');
+        $('apiHealthStatus').className = 'text-[11px] font-medium text-destructive';
+        $('apiHealthStatus').textContent = 'Could not connect to server.';
+      } finally {
+        state.apiChecking = false;
+        $('btnCheckApi').disabled = false;
+        updateButtons();
+      }
+    }
+
+    $('btnRecheck').addEventListener('click', runPreFlight);
+    $('chkFreeze').addEventListener('change', updateButtons);
+    $('editApiUrl').addEventListener('input', () => {
+      clearVerifyError();
+      state.apiHealthOK = false;
+      $('btnCheckApi').classList.remove('hidden');
+      $('btnResetApi').classList.toggle('hidden', !isCustomApiUrl());
+      $('apiOverrideRow').classList.remove('hidden');
+      $('apiOverrideRow').classList.add('flex');
+      $('apiHealthStatus').className = 'text-[11px] text-muted-foreground';
+      $('apiHealthStatus').textContent = 'Click Verify to test server connection before proceeding.';
+      updateButtons();
+    });
+    $('btnCheckApi').addEventListener('click', () => verifyApi(false));
+    $('btnResetApi').addEventListener('click', () => {
+      $('editApiUrl').value = state.defaultApiUrl;
+      verifyApi(false);
+    });
+    function formatSpace(mb) {
+      if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
+      return `${mb} MB`;
+    }
+
+    async function refreshDiskSpace() {
+      const dir = $('editDir').value.trim();
+      const el = $('diskSpaceInfo');
+      try {
+        const info = await window.setupGetDiskSpace(dir);
+        if (info && info.ok) {
+          el.className = info.freeMb < info.requiredMb
+            ? 'text-[11px] font-mono tabular-nums text-destructive pt-0.5'
+            : 'text-[11px] font-mono tabular-nums text-muted-foreground pt-0.5';
+          el.textContent = `Space required: ~${info.requiredMb} MB · Available (${info.drive}): ${formatSpace(info.freeMb)}`;
+        } else {
+          el.className = 'text-[11px] font-mono tabular-nums text-muted-foreground pt-0.5';
+          el.textContent = `Space required: ~${info ? info.requiredMb : 100} MB`;
+        }
+      } catch {
+        el.textContent = 'Space required: ~100 MB';
+      }
+    }
+
+    $('btnBrowse').addEventListener('click', async () => {
+      const selected = await window.setupBrowseFolder();
+      if (selected) {
+        $('editDir').value = selected;
+        await refreshDiskSpace();
+      }
+    });
+    $('editDir').addEventListener('change', refreshDiskSpace);
+    $('editDir').addEventListener('blur', refreshDiskSpace);
+    $('btnBack').addEventListener('click', () => { if (state.step === 1) showStep(0); });
+    $('btnNext').addEventListener('click', async () => {
+      if (state.step === 0) {
+        if (!state.apiHealthOK) {
+          nudgeVerifyButton();
+          return;
+        }
+        showStep(1);
+        await runPreFlight();
+      } else if (state.step === 1) {
+        await startInstall();
+      } else if (state.step === 2 && state.installDone) {
+        await window.setupClose();
+      }
+    });
+    $('btnCancel').addEventListener('click', async () => {
+      if (state.installing) return;
+      await window.setupClose();
+    });
+
+    (async function init() {
+      const meta = await window.setupGetMeta();
+      state.defaultApiUrl = meta.apiBaseUrl || 'http://localhost:3000';
+      $('editApiUrl').value = state.defaultApiUrl;
+      $('editDir').value = meta.defaultInstallDir || 'C:\\Program Files\\PisoLite';
+      if (meta.iconDataUri) $('brandLogo').src = meta.iconDataUri;
+      else $('brandLogo').classList.add('hidden');
+      showStep(0);
+      await refreshDiskSpace();
+      verifyApi(true);
+    })();
+  </script>
+</body>
+</html>
