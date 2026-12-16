@@ -318,3 +318,76 @@ export function getStartOfTodayIso(now: Date = new Date()): string {
   );
   return start.toISOString();
 }
+
+export type PcStatusFilter =
+  | "all"
+  | "in_use"
+  | "locked"
+  | "paused"
+  | "maintenance"
+  | "offline";
+
+export type PcStatusCounts = Record<PcStatusFilter, number>;
+
+/**
+ * Classifies whether a PC matches a given dashboard status filter pill.
+ */
+export function matchesPcStatusFilter(
+  pc: PcDto,
+  filter: PcStatusFilter,
+): boolean {
+  if (filter === "all") return true;
+  if (filter === "maintenance") {
+    return Boolean(pc.is_maintenance) || pc.status === "maintenance";
+  }
+  if (filter === "offline") {
+    return pc.status === "offline";
+  }
+  if (filter === "paused") {
+    return pc.status === "paused" || pc.active_session?.status === "paused";
+  }
+  if (filter === "in_use") {
+    return pc.status === "in_use" && pc.active_session?.status !== "paused";
+  }
+  if (filter === "locked") {
+    return pc.status === "locked" && !pc.is_maintenance;
+  }
+  return false;
+}
+
+/**
+ * Filters a list of PCs by the active status filter pill.
+ */
+export function filterPcsByStatus(
+  pcs: ReadonlyArray<PcDto>,
+  filter: PcStatusFilter,
+): PcDto[] {
+  if (filter === "all") return [...pcs];
+  return pcs.filter((pc) => matchesPcStatusFilter(pc, filter));
+}
+
+/**
+ * Computes live badge counts for every PC status filter pill.
+ */
+export function computePcStatusCounts(
+  pcs: ReadonlyArray<PcDto>,
+): PcStatusCounts {
+  const counts: PcStatusCounts = {
+    all: pcs.length,
+    in_use: 0,
+    locked: 0,
+    paused: 0,
+    maintenance: 0,
+    offline: 0,
+  };
+
+  for (const pc of pcs) {
+    if (matchesPcStatusFilter(pc, "in_use")) counts.in_use += 1;
+    if (matchesPcStatusFilter(pc, "locked")) counts.locked += 1;
+    if (matchesPcStatusFilter(pc, "paused")) counts.paused += 1;
+    if (matchesPcStatusFilter(pc, "maintenance")) counts.maintenance += 1;
+    if (matchesPcStatusFilter(pc, "offline")) counts.offline += 1;
+  }
+
+  return counts;
+}
