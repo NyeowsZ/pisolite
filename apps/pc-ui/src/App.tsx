@@ -91,6 +91,7 @@ export default function App() {
         cfg={cfg}
         mode={mode}
         data={data}
+        shopName={shopName}
         pcLabel={pcLabel}
         remaining={remaining}
         lowTimeAlert={lowTimeAlert}

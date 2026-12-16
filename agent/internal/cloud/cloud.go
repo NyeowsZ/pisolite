@@ -186,6 +186,35 @@ type SessionSnapshot struct {
 	MemberUsername   string `json:"member_username,omitempty"`
 }
 
+// UnmarshalJSON accepts both {id, type} (canonical API response) and {session_id, session_type}.
+func (s *SessionSnapshot) UnmarshalJSON(data []byte) error {
+	type rawSnapshot struct {
+		ID               string `json:"id"`
+		SessionID        string `json:"session_id"`
+		Type             string `json:"type"`
+		SessionType      string `json:"session_type"`
+		Status           string `json:"status"`
+		RemainingSeconds int    `json:"remaining_seconds"`
+		MemberUsername   string `json:"member_username,omitempty"`
+	}
+	var raw rawSnapshot
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	s.SessionID = raw.SessionID
+	if s.SessionID == "" {
+		s.SessionID = raw.ID
+	}
+	s.SessionType = raw.SessionType
+	if s.SessionType == "" {
+		s.SessionType = raw.Type
+	}
+	s.Status = raw.Status
+	s.RemainingSeconds = raw.RemainingSeconds
+	s.MemberUsername = raw.MemberUsername
+	return nil
+}
+
 type HandshakeResponse struct {
 	PCID               string           `json:"pc_id"`
 	PCLabel            string           `json:"pc_label"`

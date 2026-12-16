@@ -89,3 +89,23 @@ func TestCloudClientNestedErrorEnvelopeUnlinked(t *testing.T) {
 		t.Fatal("expected OnUnlinked callback to fire for nested error envelope")
 	}
 }
+
+func TestSessionSnapshotUnmarshalBothFormats(t *testing.T) {
+	// Canonical API format: {id, type}
+	var canonical SessionSnapshot
+	if err := json.Unmarshal([]byte(`{"id":"sess-1","type":"member","status":"active","remaining_seconds":1200,"member_username":"alice"}`), &canonical); err != nil {
+		t.Fatalf("unmarshal canonical failed: %v", err)
+	}
+	if canonical.SessionID != "sess-1" || canonical.SessionType != "member" || canonical.MemberUsername != "alice" {
+		t.Fatalf("unexpected canonical snapshot: %+v", canonical)
+	}
+
+	// Legacy/internal format: {session_id, session_type}
+	var legacy SessionSnapshot
+	if err := json.Unmarshal([]byte(`{"session_id":"sess-2","session_type":"guest","status":"active","remaining_seconds":600}`), &legacy); err != nil {
+		t.Fatalf("unmarshal legacy failed: %v", err)
+	}
+	if legacy.SessionID != "sess-2" || legacy.SessionType != "guest" {
+		t.Fatalf("unexpected legacy snapshot: %+v", legacy)
+	}
+}
