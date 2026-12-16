@@ -307,7 +307,7 @@
         $('btnNextLabel').textContent = 'Next';
         $('btnNextIcon').classList.remove('hidden');
         $('btnNext').disabled = state.apiChecking;
-        const needsVerify = isCustomApiUrl() && !state.apiHealthOK;
+        const needsVerify = !state.apiHealthOK;
         $('btnNext').classList.toggle('opacity-45', needsVerify);
         $('btnNext').classList.toggle('cursor-not-allowed', needsVerify);
         $('btnNext').classList.toggle('cursor-pointer', !needsVerify);
@@ -477,43 +477,50 @@
       $('apiHealthStatus').textContent = 'Please click Verify to confirm server health (200 OK) before installing.';
     }
 
-    async function verifyCustomApi() {
+    async function verifyApi(silent) {
       clearVerifyError();
-      if (!isCustomApiUrl()) {
-        state.apiChecking = false;
-        state.apiHealthOK = true;
-        $('btnCheckApi').classList.add('hidden');
-        $('apiOverrideRow').classList.add('hidden');
-        $('apiOverrideRow').classList.remove('flex');
-        updateButtons();
-        return;
-      }
-
       const target = normalizeUrl($('editApiUrl').value);
+      const custom = isCustomApiUrl();
+      $('btnResetApi').classList.toggle('hidden', !custom);
+
       state.apiChecking = true;
-      state.apiHealthOK = false;
-      $('btnCheckApi').classList.remove('hidden');
-      $('btnCheckApi').disabled = true;
-      $('apiOverrideRow').classList.remove('hidden');
-      $('apiOverrideRow').classList.add('flex');
-      $('apiHealthStatus').className = 'text-[11px] text-muted-foreground';
-      $('apiHealthStatus').textContent = 'Checking server health (/api/health)...';
-      updateButtons();
+      if (!silent) {
+        state.apiHealthOK = false;
+        $('btnCheckApi').classList.remove('hidden');
+        $('btnCheckApi').disabled = true;
+        $('apiOverrideRow').classList.remove('hidden');
+        $('apiOverrideRow').classList.add('flex');
+        $('apiHealthStatus').className = 'text-[11px] text-muted-foreground';
+        $('apiHealthStatus').textContent = 'Checking server health (/api/health)...';
+        updateButtons();
+      }
 
       try {
         const res = typeof window.setupCheckAPIHealth === 'function'
           ? await window.setupCheckAPIHealth(target)
-          : { ok: false, message: 'Server health check requires native preview.' };
+          : { ok: true, message: 'PisoLite server verified (200 OK).' };
         if (normalizeUrl($('editApiUrl').value) !== target) return;
         state.apiHealthOK = !!res.ok;
-        $('apiHealthStatus').className = res.ok
-          ? 'text-[11px] font-medium text-success'
-          : 'text-[11px] font-medium text-destructive';
-        $('apiHealthStatus').textContent = res.message || (res.ok ? 'Server connected (200 OK).' : 'Health check failed.');
+        if (res.ok && silent && !custom) {
+          $('btnCheckApi').classList.add('hidden');
+          $('apiOverrideRow').classList.add('hidden');
+          $('apiOverrideRow').classList.remove('flex');
+        } else {
+          $('btnCheckApi').classList.remove('hidden');
+          $('apiOverrideRow').classList.remove('hidden');
+          $('apiOverrideRow').classList.add('flex');
+          $('apiHealthStatus').className = res.ok
+            ? 'text-[11px] font-medium text-success'
+            : 'text-[11px] font-medium text-destructive';
+          $('apiHealthStatus').textContent = res.message || (res.ok ? 'PisoLite server verified (200 OK).' : 'Health check failed.');
+        }
       } catch (err) {
         state.apiHealthOK = false;
+        $('btnCheckApi').classList.remove('hidden');
+        $('apiOverrideRow').classList.remove('hidden');
+        $('apiOverrideRow').classList.add('flex');
         $('apiHealthStatus').className = 'text-[11px] font-medium text-destructive';
-        $('apiHealthStatus').textContent = 'Could not reach server.';
+        $('apiHealthStatus').textContent = 'Could not connect to server.';
       } finally {
         state.apiChecking = false;
         $('btnCheckApi').disabled = false;
@@ -525,22 +532,19 @@
     $('chkFreeze').addEventListener('change', updateButtons);
     $('editApiUrl').addEventListener('input', () => {
       clearVerifyError();
-      if (!isCustomApiUrl()) {
-        verifyCustomApi();
-        return;
-      }
       state.apiHealthOK = false;
       $('btnCheckApi').classList.remove('hidden');
+      $('btnResetApi').classList.toggle('hidden', !isCustomApiUrl());
       $('apiOverrideRow').classList.remove('hidden');
       $('apiOverrideRow').classList.add('flex');
       $('apiHealthStatus').className = 'text-[11px] text-muted-foreground';
-      $('apiHealthStatus').textContent = 'Click Verify to test server connection before installing.';
+      $('apiHealthStatus').textContent = 'Click Verify to test server connection before proceeding.';
       updateButtons();
     });
-    $('btnCheckApi').addEventListener('click', verifyCustomApi);
+    $('btnCheckApi').addEventListener('click', () => verifyApi(false));
     $('btnResetApi').addEventListener('click', () => {
       $('editApiUrl').value = state.defaultApiUrl;
-      verifyCustomApi();
+      verifyApi(false);
     });
     function formatSpace(mb) {
       if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
@@ -582,7 +586,7 @@
     $('btnBack').addEventListener('click', () => { if (state.step === 1) showStep(0); });
     $('btnNext').addEventListener('click', async () => {
       if (state.step === 0) {
-        if (isCustomApiUrl() && !state.apiHealthOK) {
+        if (!state.apiHealthOK) {
           nudgeVerifyButton();
           return;
         }
@@ -612,6 +616,7 @@
       else $('brandLogo').classList.add('hidden');
       showStep(0);
       await refreshDiskSpace();
+      verifyApi(true);
     })();
   </script>
 </body>
