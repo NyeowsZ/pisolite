@@ -18,24 +18,24 @@ export interface PcCardProps {
 }
 
 const BADGE_BG_CLASS: Record<PcStatusBadgeTone, string> = {
-  success: "bg-success",
+  success: "bg-success/15",
   muted: "bg-muted",
-  warning: "bg-warning",
-  info: "bg-info",
-  destructive: "bg-destructive",
+  warning: "bg-warning/15",
+  info: "bg-info/15",
+  destructive: "bg-destructive/15",
 };
 
 const BADGE_TEXT_CLASS: Record<PcStatusBadgeTone, string> = {
-  success: "text-success-foreground",
+  success: "text-success",
   muted: "text-muted-foreground",
-  warning: "text-warning-foreground",
-  info: "text-info-foreground",
-  destructive: "text-destructive-foreground",
+  warning: "text-warning",
+  info: "text-info",
+  destructive: "text-destructive",
 };
 
 const ICON_COLOR: Record<PcStatusBadgeTone, string> = {
   success: "#047857",
-  muted: "#52525B",
+  muted: "#71717A",
   warning: "#B45309",
   info: "#0369A1",
   destructive: "#DC2626",
@@ -67,15 +67,19 @@ export const PcCard: React.FC<PcCardProps> = ({
   const isWarning = statusInfo.tone === "warning";
   const isInfo = statusInfo.tone === "info";
 
+  // Reserve red strictly for low-time / urgent states; offline PCs stay calm & muted
+  const pillTone: PcStatusBadgeTone = isOffline ? "muted" : statusInfo.tone;
+  const iconTone: PcStatusBadgeTone = isOffline ? "muted" : statusInfo.tone;
+
   // Subtle status-driven box surface & accent bar
   const boxSurfaceClass = statusInfo.isLowTime
-    ? "border-destructive/40 bg-destructive/5"
+    ? "border-destructive/30 bg-surface"
     : isOffline
-      ? "border-border-subtle bg-muted/60 opacity-75"
+      ? "border-border-subtle bg-muted/50 opacity-75"
       : isWarning
-        ? "border-warning/30 bg-warning/5"
+        ? "border-warning/30 bg-surface"
         : isInfo
-          ? "border-info/30 bg-info/5"
+          ? "border-info/30 bg-surface"
           : isActive
             ? "border-success/35 bg-surface"
             : "border-border bg-surface";
@@ -108,7 +112,7 @@ export const PcCard: React.FC<PcCardProps> = ({
             <View className="h-8 w-8 items-center justify-center rounded-input bg-background">
               <ComputerDesktopIcon
                 size={18}
-                color={ICON_COLOR[statusInfo.tone]}
+                color={ICON_COLOR[iconTone]}
               />
             </View>
             <View>
@@ -128,10 +132,10 @@ export const PcCard: React.FC<PcCardProps> = ({
 
           {/* Text-only status pill */}
           <View
-            className={`rounded-full px-2 py-0.5 ${BADGE_BG_CLASS[statusInfo.tone]}`}
+            className={`rounded-full px-2 py-0.5 ${BADGE_BG_CLASS[pillTone]}`}
           >
             <Text
-              className={`text-[10px] font-semibold ${BADGE_TEXT_CLASS[statusInfo.tone]}`}
+              className={`text-[10px] font-semibold ${BADGE_TEXT_CLASS[pillTone]}`}
             >
               {statusInfo.label}
             </Text>

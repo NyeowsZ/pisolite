@@ -40,15 +40,15 @@ import {
 } from "../../lib/use-owner-realtime";
 
 const REALTIME_BG_CLASS = {
-  success: "bg-success",
-  warning: "bg-warning",
-  destructive: "bg-destructive",
+  success: "bg-success/15",
+  warning: "bg-warning/15",
+  destructive: "bg-muted",
 } as const;
 
 const REALTIME_TEXT_CLASS = {
-  success: "text-success-foreground",
-  warning: "text-warning-foreground",
-  destructive: "text-destructive-foreground",
+  success: "text-success",
+  warning: "text-warning",
+  destructive: "text-muted-foreground",
 } as const;
 
 export function HomeScreen() {
