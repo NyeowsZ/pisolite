@@ -220,11 +220,7 @@ func runWebViewWizard(preview bool) int {
 	})
 
 	_ = w.Bind("setupBrowseFolder", func() string {
-		ch := make(chan string, 1)
-		w.Dispatch(func() {
-			ch <- browseFolderDialog(hwnd)
-		})
-		return <-ch
+		return browseFolderDialog(hwnd)
 	})
 
 	_ = w.Bind("setupStartInstall", func(raw installRequest) error {
