@@ -176,8 +176,8 @@ export function HomeScreen() {
     [pcs, statusFilter],
   );
 
-  const filterOptions = useMemo<readonly FilterPillOption<PcStatusFilter>[]>(
-    () => [
+  const filterOptions = useMemo<readonly FilterPillOption<PcStatusFilter>[]>(() => {
+    const allOptions: FilterPillOption<PcStatusFilter>[] = [
       { value: "all", label: "All", count: statusCounts.all },
       { value: "in_use", label: "In Use", count: statusCounts.in_use },
       { value: "locked", label: "Locked", count: statusCounts.locked },
@@ -188,9 +188,17 @@ export function HomeScreen() {
         count: statusCounts.maintenance,
       },
       { value: "offline", label: "Offline", count: statusCounts.offline },
-    ],
-    [statusCounts],
-  );
+    ];
+    return allOptions.filter(
+      (opt) => opt.value === "all" || (opt.count ?? 0) > 0,
+    );
+  }, [statusCounts]);
+
+  useEffect(() => {
+    if (statusFilter !== "all" && statusCounts[statusFilter] === 0) {
+      setStatusFilter("all");
+    }
+  }, [statusFilter, statusCounts]);
 
   const selectedPc: PcDto | null = useMemo(
     () =>
@@ -302,12 +310,14 @@ export function HomeScreen() {
             ) : null}
           </View>
 
-          <FilterPillBar
-            value={statusFilter}
-            options={filterOptions}
-            onChange={setStatusFilter}
-            accessibilityLabel="Filter PCs by status"
-          />
+          {filterOptions.length > 1 ? (
+            <FilterPillBar
+              value={statusFilter}
+              options={filterOptions}
+              onChange={setStatusFilter}
+              accessibilityLabel="Filter PCs by status"
+            />
+          ) : null}
         </View>
 
         {/* Category 5: Live PC Fleet List */}
