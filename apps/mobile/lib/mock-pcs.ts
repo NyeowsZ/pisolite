@@ -83,7 +83,7 @@ export function createMockPcFleet(): PcDto[] {
       id: "mock-pc-7",
       label: "PC-07",
       keypad_number: 7,
-      status: "locked",
+      status: "maintenance",
       is_maintenance: true,
       last_heartbeat_at: nowIso,
       active_session: null,
@@ -96,6 +96,20 @@ export function createMockPcFleet(): PcDto[] {
       is_maintenance: false,
       last_heartbeat_at: null,
       active_session: null,
+    },
+    {
+      id: "mock-pc-9",
+      label: "PC-09",
+      keypad_number: 9,
+      status: "offline",
+      is_maintenance: false,
+      last_heartbeat_at: null,
+      active_session: {
+        id: "mock-sess-9",
+        type: "guest",
+        status: "paused",
+        remaining_seconds: 900,
+      },
     },
   ];
 }

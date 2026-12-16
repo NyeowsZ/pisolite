@@ -1,6 +1,9 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
-import { ComputerDesktopIcon } from "react-native-heroicons/outline";
+import {
+  ComputerDesktopIcon,
+  WrenchScrewdriverIcon,
+} from "react-native-heroicons/outline";
 import type { PcDto } from "@pisolite/shared";
 import { CARD_SHADOW } from "./common/cardStyles";
 import {
@@ -56,6 +59,7 @@ export const PcCard: React.FC<PcCardProps> = ({
   const subtitle = getSessionDisplayLabel(pc);
 
   const isOffline = pc.status === "offline";
+  const isMaintenance = Boolean(pc.is_maintenance) || pc.status === "maintenance";
   const statusTone: PcStatusBadgeTone = isOffline ? "muted" : statusInfo.tone;
 
   return (
@@ -74,11 +78,19 @@ export const PcCard: React.FC<PcCardProps> = ({
       {/* Top row: bare colored PC icon + PC label + plain status text */}
       <View className="flex-row items-start justify-between gap-2">
         <View className="flex-row items-center gap-2">
-          <ComputerDesktopIcon
-            size={22}
-            color={ICON_COLOR[statusTone]}
-            strokeWidth={1.9}
-          />
+          {isMaintenance ? (
+            <WrenchScrewdriverIcon
+              size={22}
+              color={ICON_COLOR[statusTone]}
+              strokeWidth={1.9}
+            />
+          ) : (
+            <ComputerDesktopIcon
+              size={22}
+              color={ICON_COLOR[statusTone]}
+              strokeWidth={1.9}
+            />
+          )}
           <View>
             <Text
               numberOfLines={1}
