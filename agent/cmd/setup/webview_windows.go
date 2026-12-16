@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,6 +59,40 @@ type installRequest struct {
 	DoUninst   bool   `json:"doUninst"`
 	DoWebView2 bool   `json:"doWebView2"`
 	DoStartSvc bool   `json:"doStartSvc"`
+}
+
+type apiHealthResult struct {
+	OK         bool   `json:"ok"`
+	StatusCode int    `json:"statusCode"`
+	Message    string `json:"message"`
+}
+
+func checkAPIHealth(apiURL string, client *http.Client) apiHealthResult {
+	trimmed := strings.TrimRight(strings.TrimSpace(apiURL), "/")
+	parsed, err := url.Parse(trimmed)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return apiHealthResult{OK: false, Message: "Enter a valid http:// or https:// server URL."}
+	}
+	if client == nil {
+		client = &http.Client{Timeout: 5 * time.Second}
+	}
+	resp, err := client.Get(trimmed + "/api/health")
+	if err != nil {
+		return apiHealthResult{OK: false, Message: "Could not connect to server."}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return apiHealthResult{
+			OK:         false,
+			StatusCode: resp.StatusCode,
+			Message:    fmt.Sprintf("Server returned HTTP %d (expected 200).", resp.StatusCode),
+		}
+	}
+	return apiHealthResult{
+		OK:         true,
+		StatusCode: resp.StatusCode,
+		Message:    "Server connected (200 OK).",
+	}
 }
 
 func buildSetupMeta(apiURL, defaultDir string, preview bool, iconBytes []byte) setupMeta {
@@ -223,6 +259,10 @@ func runWebViewWizard(preview bool) int {
 
 	_ = w.Bind("setupBrowseFolder", func() string {
 		return browseFolderDialog(hwnd)
+	})
+
+	_ = w.Bind("setupCheckAPIHealth", func(apiURL string) apiHealthResult {
+		return checkAPIHealth(apiURL, nil)
 	})
 
 	_ = w.Bind("setupStartInstall", func(raw installRequest) error {

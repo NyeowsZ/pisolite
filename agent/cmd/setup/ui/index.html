@@ -49,12 +49,8 @@
         </div>
 
         <!-- Sidebar Footer Meta -->
-        <div class="space-y-2 pt-4 border-t border-border">
-          <span id="previewBadge" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-info/10 text-info">Preview Mode</span>
-          <div>
-            <div class="text-[11px] font-medium text-muted-foreground">Cloud API</div>
-            <div id="apiSubtitle" class="text-[11px] font-mono text-foreground truncate" title="">http://localhost:3000</div>
-          </div>
+        <div id="sidebarFooter" class="hidden pt-4 border-t border-border">
+          <span id="previewBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-info/10 text-info">Preview Mode</span>
         </div>
       </aside>
 
@@ -90,9 +86,22 @@
           </div>
 
           <div class="space-y-1.5">
-            <label for="editApiUrl" class="block text-xs font-medium text-muted-foreground">Cloud API URL</label>
-            <input id="editApiUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-shop.vercel.app"
-              class="w-full h-9 px-3 rounded-input bg-surface-elevated border border-border text-foreground font-mono text-xs shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/25 transition-all" />
+            <label for="editApiUrl" class="block text-xs font-medium text-muted-foreground">Server URL</label>
+            <div class="flex gap-2">
+              <input id="editApiUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-shop.vercel.app"
+                class="flex-1 h-9 px-3 rounded-input bg-surface-elevated border border-border text-foreground font-mono text-xs shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/25 transition-all" />
+              <button id="btnCheckApi" type="button"
+                class="hidden h-9 px-3.5 rounded-input bg-surface border border-border text-foreground text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer shrink-0">
+                Verify
+              </button>
+            </div>
+            <div id="apiOverrideRow" class="hidden items-center justify-between gap-2 pt-0.5">
+              <span id="apiHealthStatus" class="text-[11px] text-muted-foreground">Checking server connection...</span>
+              <button id="btnResetApi" type="button"
+                class="text-[11px] text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors cursor-pointer shrink-0">
+                Use default server
+              </button>
+            </div>
           </div>
 
           <div class="space-y-1.5">
@@ -201,7 +210,11 @@
       installOK: false,
       report: null,
       preview: false,
+      defaultApiUrl: 'http://localhost:3000',
+      apiChecking: false,
+      apiHealthOK: true,
     };
+    let apiDebounceTimer = null;
 
     const hasBridge = () => typeof window.setupRunPreFlight === 'function';
     const $ = (id) => document.getElementById(id);
@@ -300,7 +313,8 @@
       } else if (state.step === 1) {
         $('btnNextLabel').textContent = 'Install';
         $('btnNextIcon').classList.add('hidden');
-        $('btnNext').disabled = false;
+        const isOverridden = isCustomApiUrl();
+        $('btnNext').disabled = isOverridden && (!state.apiHealthOK || state.apiChecking);
       } else if (state.step === 2) {
         $('btnNextIcon').classList.add('hidden');
         if (state.installDone) {
@@ -432,12 +446,79 @@
       }
     }
 
+    function normalizeUrl(u) {
+      return (u || '').trim().replace(/\/+$/, '');
+    }
+
+    function isCustomApiUrl() {
+      return normalizeUrl($('editApiUrl').value) !== normalizeUrl(state.defaultApiUrl);
+    }
+
+    async function verifyCustomApi() {
+      if (!isCustomApiUrl()) {
+        state.apiChecking = false;
+        state.apiHealthOK = true;
+        $('btnCheckApi').classList.add('hidden');
+        $('apiOverrideRow').classList.add('hidden');
+        $('apiOverrideRow').classList.remove('flex');
+        updateButtons();
+        return;
+      }
+
+      const target = normalizeUrl($('editApiUrl').value);
+      state.apiChecking = true;
+      state.apiHealthOK = false;
+      $('btnCheckApi').classList.remove('hidden');
+      $('btnCheckApi').disabled = true;
+      $('apiOverrideRow').classList.remove('hidden');
+      $('apiOverrideRow').classList.add('flex');
+      $('apiHealthStatus').className = 'text-[11px] text-muted-foreground';
+      $('apiHealthStatus').textContent = 'Checking server health (/api/health)...';
+      updateButtons();
+
+      try {
+        const res = typeof window.setupCheckAPIHealth === 'function'
+          ? await window.setupCheckAPIHealth(target)
+          : { ok: false, message: 'Server health check requires native preview.' };
+        if (normalizeUrl($('editApiUrl').value) !== target) return;
+        state.apiHealthOK = !!res.ok;
+        $('apiHealthStatus').className = res.ok
+          ? 'text-[11px] font-medium text-success'
+          : 'text-[11px] font-medium text-destructive';
+        $('apiHealthStatus').textContent = res.message || (res.ok ? 'Server connected (200 OK).' : 'Health check failed.');
+      } catch (err) {
+        state.apiHealthOK = false;
+        $('apiHealthStatus').className = 'text-[11px] font-medium text-destructive';
+        $('apiHealthStatus').textContent = 'Could not reach server.';
+      } finally {
+        state.apiChecking = false;
+        $('btnCheckApi').disabled = false;
+        updateButtons();
+      }
+    }
+
     $('btnRecheck').addEventListener('click', runPreFlight);
     $('chkFreeze').addEventListener('change', updateButtons);
     $('editApiUrl').addEventListener('input', () => {
-      const v = $('editApiUrl').value.trim() || 'http://localhost:3000';
-      $('apiSubtitle').textContent = v;
-      $('apiSubtitle').title = v;
+      clearTimeout(apiDebounceTimer);
+      if (!isCustomApiUrl()) {
+        verifyCustomApi();
+        return;
+      }
+      state.apiHealthOK = false;
+      $('btnCheckApi').classList.remove('hidden');
+      $('apiOverrideRow').classList.remove('hidden');
+      $('apiOverrideRow').classList.add('flex');
+      $('apiHealthStatus').className = 'text-[11px] text-muted-foreground';
+      $('apiHealthStatus').textContent = 'Waiting to verify custom server...';
+      updateButtons();
+      apiDebounceTimer = setTimeout(verifyCustomApi, 600);
+    });
+    $('btnCheckApi').addEventListener('click', verifyCustomApi);
+    $('btnResetApi').addEventListener('click', () => {
+      clearTimeout(apiDebounceTimer);
+      $('editApiUrl').value = state.defaultApiUrl;
+      verifyCustomApi();
     });
     $('btnBrowse').addEventListener('click', async () => {
       const selected = hasBridge() ? await window.setupBrowseFolder() : await mockBridge.browseFolder();
@@ -461,11 +542,10 @@
     (async function init() {
       const meta = hasBridge() ? await window.setupGetMeta() : await mockBridge.getMeta();
       state.preview = !!meta.preview;
-      $('apiSubtitle').textContent = meta.apiBaseUrl;
-      $('apiSubtitle').title = meta.apiBaseUrl;
-      $('editApiUrl').value = meta.apiBaseUrl || 'http://localhost:3000';
+      state.defaultApiUrl = meta.apiBaseUrl || 'http://localhost:3000';
+      $('editApiUrl').value = state.defaultApiUrl;
       $('editDir').value = meta.defaultInstallDir || 'C:\\Program Files\\PisoLite';
-      if (meta.preview) $('previewBadge').classList.remove('hidden');
+      if (meta.preview) $('sidebarFooter').classList.remove('hidden');
       if (meta.iconDataUri) $('brandLogo').src = meta.iconDataUri;
       else $('brandLogo').classList.add('hidden');
       updateStepper();

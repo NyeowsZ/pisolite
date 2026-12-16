@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -117,7 +119,38 @@ func TestEmbeddedWizardHTML(t *testing.T) {
 	if !strings.Contains(html, "#7c3aed") && !strings.Contains(html, "#7C3AED") {
 		t.Fatalf("renderWizardHTML missing DESIGN_CONTEXT primary token")
 	}
-	if !strings.Contains(html, "setupRunPreFlight") || !strings.Contains(html, "setupStartInstall") {
+	if !strings.Contains(html, "setupRunPreFlight") || !strings.Contains(html, "setupStartInstall") || !strings.Contains(html, "setupCheckAPIHealth") {
 		t.Fatalf("renderWizardHTML missing Go bridge bindings")
+	}
+}
+
+func TestCheckAPIHealth(t *testing.T) {
+	okSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/health" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer okSrv.Close()
+
+	res := checkAPIHealth(okSrv.URL+"/", okSrv.Client())
+	if !res.OK || res.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK health check, got %+v", res)
+	}
+
+	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer failSrv.Close()
+
+	failRes := checkAPIHealth(failSrv.URL, failSrv.Client())
+	if failRes.OK || failRes.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("expected non-200 health check to fail, got %+v", failRes)
+	}
+
+	invalidRes := checkAPIHealth("not-a-url", nil)
+	if invalidRes.OK {
+		t.Fatalf("expected invalid URL to fail health check")
 	}
 }
