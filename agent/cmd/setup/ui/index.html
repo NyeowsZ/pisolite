@@ -138,25 +138,19 @@
 
         <!-- Step 2: Installing / Complete -->
         <section id="panel-2" class="step-panel hidden animate-step flex-col gap-4 h-full">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <h1 id="installHeading" class="text-xl font-semibold tracking-tight text-foreground">Installing PisoLite...</h1>
-              <p id="installSub" class="text-xs text-muted-foreground mt-0.5">Please wait while the agent and display UI are installed.</p>
-            </div>
-            <span id="installStatusPill" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info shrink-0">In Progress</span>
+          <div>
+            <h1 id="installHeading" class="text-xl font-semibold tracking-tight text-foreground">Installing PisoLite...</h1>
+            <p id="installSub" class="text-xs text-muted-foreground mt-0.5">Please wait while the agent and display UI are installed.</p>
           </div>
 
-          <div class="rounded-card border border-border bg-background p-4 space-y-2.5">
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <span id="progressLabel" class="font-medium text-foreground truncate">Preparing installation...</span>
-              <span id="progressPct" class="font-mono tabular-nums font-semibold text-foreground shrink-0">0%</span>
-            </div>
-            <div class="w-full h-2 rounded-full bg-muted overflow-hidden">
-              <div id="progressFill" class="h-full w-0 rounded-full bg-primary transition-all duration-200"></div>
-            </div>
+          <div class="rounded-card border border-border bg-surface px-4 py-3.5 flex items-center justify-between gap-3">
+            <span id="progressLabel" class="text-xs font-medium text-foreground truncate">Preparing installation...</span>
+            <span id="installStateIcon" class="shrink-0 flex items-center justify-center">
+              <span class="w-5 h-5 rounded-full border-2 border-border border-t-primary animate-spin"></span>
+            </span>
           </div>
 
-          <div id="logBox" class="flex-1 min-h-44 rounded-card border border-border bg-background p-3.5 font-mono text-[11px] leading-relaxed text-muted-foreground overflow-y-auto whitespace-pre-wrap select-text"></div>
+          <div id="logBox" class="flex-1 min-h-44 rounded-card border border-border bg-surface p-3.5 font-mono text-[11px] leading-relaxed text-muted-foreground overflow-y-auto whitespace-pre-wrap select-text"></div>
         </section>
       </main>
     </div>
@@ -375,8 +369,6 @@
     }
 
     window.__onInstallProgress = function (pct, msg) {
-      $('progressPct').textContent = `${pct}%`;
-      $('progressFill').style.width = `${pct}%`;
       if (msg) {
         $('progressLabel').textContent = msg;
         const box = $('logBox');
@@ -390,20 +382,14 @@
       state.installDone = true;
       state.installOK = !!ok;
 
-      const fill = $('progressFill');
-      const pill = $('installStatusPill');
       if (ok) {
         $('installHeading').textContent = 'Installation Complete';
         $('installSub').textContent = 'PisoLite PC Agent is ready. The lockscreen/pairing UI will appear shortly.';
-        fill.className = 'h-full rounded-full bg-success transition-all duration-200';
-        pill.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success shrink-0';
-        pill.textContent = 'Complete';
+        $('installStateIcon').innerHTML = `<span class="animate-step inline-flex">${statusIcon('PASS')}</span>`;
       } else {
         $('installHeading').textContent = 'Installation Failed';
         $('installSub').textContent = 'Review the installation log below for details.';
-        fill.className = 'h-full rounded-full bg-destructive transition-all duration-200';
-        pill.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-destructive/10 text-destructive shrink-0';
-        pill.textContent = 'Failed';
+        $('installStateIcon').innerHTML = `<span class="animate-step inline-flex">${statusIcon('FAIL')}</span>`;
       }
       updateStepper();
       updateButtons();
@@ -414,14 +400,10 @@
       state.installDone = false;
       state.installOK = false;
       $('logBox').textContent = '';
-      $('progressPct').textContent = '0%';
-      $('progressFill').style.width = '0%';
-      $('progressFill').className = 'h-full w-0 rounded-full bg-primary transition-all duration-200';
       $('progressLabel').textContent = 'Starting installation...';
       $('installHeading').textContent = 'Installing PisoLite...';
       $('installSub').textContent = 'Please wait while the agent and display UI are installed.';
-      $('installStatusPill').className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info shrink-0';
-      $('installStatusPill').textContent = 'In Progress';
+      $('installStateIcon').innerHTML = '<span class="w-5 h-5 rounded-full border-2 border-border border-t-primary animate-spin"></span>';
 
       showStep(2);
 
