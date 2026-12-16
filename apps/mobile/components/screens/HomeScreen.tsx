@@ -10,7 +10,6 @@ import {
 import { Redirect, useRouter, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { QuestionMarkCircleIcon } from "react-native-heroicons/outline";
 import type { PcDto } from "@pisolite/shared";
 import { PcCard } from "../pc-card";
 import { PcControlSheet } from "../pc-control-sheet";
@@ -188,6 +187,15 @@ export function HomeScreen() {
     [pcs, selectedPcId],
   );
 
+  const ownerInitials = useMemo(() => {
+    const raw = (shop?.name ?? "PisoLite").trim();
+    const parts = raw.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0]![0]}${parts[1]![0]}`.toUpperCase();
+    }
+    return raw.slice(0, 2).toUpperCase() || "OW";
+  }, [shop?.name]);
+
   const realtimeBadge = getRealtimeBadgeInfo(realtime.status);
 
   const handleRefresh = useCallback(async () => {
@@ -230,10 +238,12 @@ export function HomeScreen() {
           <AnimatedPressable
             onPress={openOwnerMenu}
             accessibilityRole="button"
-            accessibilityLabel="Open shop menu and tools"
-            className="h-9 w-9 items-center justify-center rounded-full"
+            accessibilityLabel="Open shop profile and menu"
+            className="h-9 w-9 items-center justify-center rounded-full border border-primary/25 bg-primary/10"
           >
-            <QuestionMarkCircleIcon size={24} color="#52525B" strokeWidth={1.8} />
+            <Text className="text-xs font-bold tracking-tight text-primary">
+              {ownerInitials}
+            </Text>
           </AnimatedPressable>
         }
       />

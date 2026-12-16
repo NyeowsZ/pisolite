@@ -44,7 +44,7 @@ function ActionRow({
     <AnimatedPressable
       onPress={onPress}
       accessibilityRole="button"
-      className="min-h-[54px] flex-row items-center gap-3 rounded-input border border-border bg-background px-3.5 py-3"
+      className="min-h-[54px] flex-row items-center gap-3 rounded-input border border-border bg-surface px-3.5 py-3"
     >
       {icon}
       <View className="flex-1">
@@ -84,7 +84,7 @@ export function OwnerActionsSheet({
         <Pressable className="flex-1" onPress={onClose} />
 
         <View
-          className="rounded-t-[24px] border-t border-border bg-surface px-5 pt-5"
+          className="rounded-t-[24px] border-t border-border bg-background px-5 pt-5"
           style={{ paddingBottom: Math.max(insets.bottom + 16, 24) }}
         >
           <View className="mb-4">
@@ -147,7 +147,7 @@ export function OwnerActionsSheet({
             onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel="Cancel"
-            className="mt-4 min-h-[44px] items-center justify-center rounded-input bg-muted px-4 py-3"
+            className="mt-4 min-h-[44px] items-center justify-center rounded-input border border-border bg-surface px-4 py-3"
           >
             <Text className="text-sm font-semibold text-foreground">
               Cancel
