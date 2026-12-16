@@ -91,7 +91,7 @@
               <input id="editApiUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-shop.vercel.app"
                 class="flex-1 h-9 px-3 rounded-input bg-surface-elevated border border-border text-foreground font-mono text-xs shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/25 transition-all" />
               <button id="btnCheckApi" type="button"
-                class="hidden h-9 px-3.5 rounded-input bg-surface border border-border text-foreground text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer shrink-0">
+                class="hidden h-9 px-3.5 rounded-input bg-surface border border-border text-primary text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer shrink-0">
                 Verify
               </button>
             </div>
@@ -110,7 +110,7 @@
               <input id="editDir" type="text" autocomplete="off" spellcheck="false"
                 class="flex-1 h-9 px-3 rounded-input bg-surface-elevated border border-border text-foreground font-mono text-xs shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/25 transition-all" />
               <button id="btnBrowse" type="button"
-                class="h-9 px-3.5 rounded-input bg-surface border border-border text-foreground text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] transition-all cursor-pointer">
+                class="h-9 px-3.5 rounded-input bg-surface border border-border text-primary text-xs font-medium shadow-xs hover:bg-muted active:scale-[0.98] transition-all cursor-pointer">
                 Browse...
               </button>
             </div>
@@ -312,8 +312,7 @@
       } else if (state.step === 1) {
         $('btnNextLabel').textContent = 'Install';
         $('btnNextIcon').classList.add('hidden');
-        const isOverridden = isCustomApiUrl();
-        $('btnNext').disabled = isOverridden && (!state.apiHealthOK || state.apiChecking);
+        $('btnNext').disabled = state.apiChecking;
       } else if (state.step === 2) {
         $('btnNextIcon').classList.add('hidden');
         if (state.installDone) {
@@ -453,7 +452,23 @@
       return normalizeUrl($('editApiUrl').value) !== normalizeUrl(state.defaultApiUrl);
     }
 
+    function clearVerifyError() {
+      const btn = $('btnCheckApi');
+      btn.classList.remove('border-destructive', 'text-destructive', 'animate-shake');
+      btn.classList.add('border-border', 'text-primary');
+    }
+
+    function nudgeVerifyButton() {
+      const btn = $('btnCheckApi');
+      btn.classList.remove('border-border', 'text-primary', 'animate-shake');
+      void btn.offsetWidth;
+      btn.classList.add('border-destructive', 'text-destructive', 'animate-shake');
+      $('apiHealthStatus').className = 'text-[11px] font-medium text-destructive';
+      $('apiHealthStatus').textContent = 'Please click Verify to confirm server health (200 OK) before installing.';
+    }
+
     async function verifyCustomApi() {
+      clearVerifyError();
       if (!isCustomApiUrl()) {
         state.apiChecking = false;
         state.apiHealthOK = true;
@@ -499,6 +514,7 @@
     $('btnRecheck').addEventListener('click', runPreFlight);
     $('chkFreeze').addEventListener('change', updateButtons);
     $('editApiUrl').addEventListener('input', () => {
+      clearVerifyError();
       if (!isCustomApiUrl()) {
         verifyCustomApi();
         return;
@@ -523,8 +539,13 @@
     $('btnBack').addEventListener('click', () => { if (state.step === 1) showStep(0); });
     $('btnNext').addEventListener('click', async () => {
       if (state.step === 0) showStep(1);
-      else if (state.step === 1) await startInstall();
-      else if (state.step === 2 && state.installDone) {
+      else if (state.step === 1) {
+        if (isCustomApiUrl() && !state.apiHealthOK) {
+          nudgeVerifyButton();
+          return;
+        }
+        await startInstall();
+      } else if (state.step === 2 && state.installDone) {
         if (hasBridge()) await window.setupClose();
         else await mockBridge.closeWindow();
       }
