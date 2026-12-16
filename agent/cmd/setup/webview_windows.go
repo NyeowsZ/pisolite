@@ -74,7 +74,7 @@ func checkAPIHealth(apiURL string, client *http.Client) apiHealthResult {
 		return apiHealthResult{OK: false, Message: "Enter a valid http:// or https:// server URL."}
 	}
 	if client == nil {
-		client = &http.Client{Timeout: 5 * time.Second}
+		client = &http.Client{Timeout: 8 * time.Second}
 	}
 	resp, err := client.Get(trimmed + "/api/health")
 	if err != nil {
@@ -88,10 +88,21 @@ func checkAPIHealth(apiURL string, client *http.Client) apiHealthResult {
 			Message:    fmt.Sprintf("Server returned HTTP %d (expected 200).", resp.StatusCode),
 		}
 	}
+	var payload struct {
+		OK      bool   `json:"ok"`
+		Service string `json:"service"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil || !payload.OK || payload.Service != "pisolite" {
+		return apiHealthResult{
+			OK:         false,
+			StatusCode: resp.StatusCode,
+			Message:    "Server responded, but is not a PisoLite server.",
+		}
+	}
 	return apiHealthResult{
 		OK:         true,
 		StatusCode: resp.StatusCode,
-		Message:    "Server connected (200 OK).",
+		Message:    "PisoLite server verified (200 OK).",
 	}
 }
 

@@ -127,7 +127,9 @@ func TestEmbeddedWizardHTML(t *testing.T) {
 func TestCheckAPIHealth(t *testing.T) {
 	okSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/health" {
+			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"ok":true,"service":"pisolite"}`))
 			return
 		}
 		w.WriteHeader(http.StatusNotFound)
@@ -136,7 +138,18 @@ func TestCheckAPIHealth(t *testing.T) {
 
 	res := checkAPIHealth(okSrv.URL+"/", okSrv.Client())
 	if !res.OK || res.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 OK health check, got %+v", res)
+		t.Fatalf("expected 200 OK PisoLite health check, got %+v", res)
+	}
+
+	nonPisoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"ok":true,"service":"other"}`))
+	}))
+	defer nonPisoSrv.Close()
+
+	nonPisoRes := checkAPIHealth(nonPisoSrv.URL, nonPisoSrv.Client())
+	if nonPisoRes.OK {
+		t.Fatalf("expected non-PisoLite server to fail health check, got %+v", nonPisoRes)
 	}
 
 	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
