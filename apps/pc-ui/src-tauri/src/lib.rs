@@ -23,10 +23,17 @@ fn dock_actionbar_right(app: &AppHandle) {
         let work_area = m.work_area();
         let area_size = work_area.size.to_logical::<f64>(scale);
         let area_pos = work_area.position.to_logical::<f64>(scale);
-        let width = ACTIONBAR_WIDTH.min(area_size.width);
+        let width = ACTIONBAR_WIDTH
+            .min((area_size.width * 0.25).max(260.0))
+            .min(area_size.width);
         let height = area_size.height;
         let x = area_pos.x + area_size.width - width;
         let y = area_pos.y;
+        if !is_dev_window() {
+            let _ = bar_win.set_resizable(false);
+            let _ = bar_win.set_maximizable(false);
+            let _ = bar_win.set_minimizable(false);
+        }
         let _ = bar_win.set_size(Size::Logical(LogicalSize::new(width, height)));
         let _ = bar_win.set_position(Position::Logical(LogicalPosition::new(x, y)));
     }

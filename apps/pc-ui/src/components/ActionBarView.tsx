@@ -296,13 +296,33 @@ export function ActionBarView({
       {/* Top/Middle Banner Area (full-bleed, no padding) */}
       <div className="flex-1 min-h-0 flex flex-col">
         {(mode === "ACTIVE_GUEST" || mode === "ACTIVE_MEMBER") && (
-          <div className="flex-1 min-h-0 bg-bg-base overflow-hidden">
+          <div className="relative flex-1 min-h-0 bg-bg-base overflow-hidden">
             <img
-              src="/promo-banner.jpg?v=3"
+              src="/promo-banner.webp"
               alt="Shop Promo Banner"
               draggable={false}
               className="w-full h-full object-cover object-center"
             />
+            <div className="absolute inset-0 bg-gradient-to-b from-bg-base/85 via-bg-base/20 to-bg-base/95 flex flex-col justify-between p-5">
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-brand-primary/90 text-text-primary text-[10px] font-bold uppercase tracking-wider">
+                  Weekend Promo
+                </span>
+                <h2 className="mt-2.5 text-xl font-bold tracking-tight text-text-primary leading-tight">
+                  Top Up ₱100,
+                  <br />
+                  Get +30 Mins Free
+                </h2>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-text-primary/90">
+                  Member Balance Bonus
+                </p>
+                <p className="text-[11px] text-text-secondary leading-snug">
+                  Ask the counter to top up your account and save unused time for your next visit.
+                </p>
+              </div>
+            </div>
           </div>
         )}
 

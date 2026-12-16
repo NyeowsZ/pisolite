@@ -30,6 +30,8 @@
         "alwaysOnTop": false,
         "skipTaskbar": true,
         "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
         "visible": false
       },
       {
