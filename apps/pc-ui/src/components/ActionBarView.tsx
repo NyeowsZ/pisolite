@@ -277,12 +277,12 @@ export function ActionBarView({
   return (
     <aside className="h-screen w-full bg-bg-surface flex flex-col justify-between select-none overflow-hidden">
       {/* Top Header */}
-      <div className="px-5 pt-5 pb-4 border-b border-white/10 flex items-start justify-between gap-3">
+      <div className="px-5 pt-5 pb-4 border-b border-white/10 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-text-secondary truncate">{shopName}</p>
-          <h1 className="font-mono tabular-nums text-lg font-bold tracking-tight text-text-primary mt-0.5">
+          <h1 className="font-mono tabular-nums text-2xl font-bold tracking-tight text-text-primary leading-none">
             {pcLabel}
           </h1>
+          <p className="text-sm font-semibold text-text-secondary truncate mt-1.5">{shopName}</p>
         </div>
         {statusBadge && (
           <span

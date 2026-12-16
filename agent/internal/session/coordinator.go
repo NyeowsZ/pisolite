@@ -139,6 +139,9 @@ func (c *Coordinator) Transition(newMode string, data map[string]any) {
 	if data == nil {
 		data = map[string]any{}
 	}
+	if _, ok := data["shop_name"]; !ok && c.CachedConfig.ShopName != "" {
+		data["shop_name"] = c.CachedConfig.ShopName
+	}
 	c.data = data
 	seq := c.seq.Add(1)
 	pid := c.uiPID
