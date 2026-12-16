@@ -1,4 +1,4 @@
-import type { PcDto, RatePreset } from "@pisolite/shared";
+import type { PcDto, RatePreset, SalesEntryDto } from "@pisolite/shared";
 import type { RealtimeClientStatus } from "./realtime-client";
 
 export type PcStatusBadgeTone =
@@ -425,4 +425,29 @@ export function sortPcsForGrid(pcs: ReadonlyArray<PcDto>): PcDto[] {
 
     return a.label.localeCompare(b.label, undefined, { numeric: true });
   });
+}
+
+/**
+ * Aggregates today's sales entries into an ordered array of hourly peso totals
+ * suitable for a compact sparkline graph (returns at least 6 buckets up to current hour).
+ */
+export function buildHourlySalesSparkline(
+  entries: ReadonlyArray<Pick<SalesEntryDto, "amount_pesos" | "created_at">>,
+  now: Date = new Date(),
+): number[] {
+  const currentHour = Math.max(5, Math.min(23, now.getHours()));
+  const bucketCount = currentHour + 1;
+  const buckets = new Array<number>(bucketCount).fill(0);
+
+  for (const entry of entries) {
+    const dt = new Date(entry.created_at);
+    if (Number.isNaN(dt.getTime())) continue;
+    const hr = dt.getHours();
+    if (hr >= 0 && hr < bucketCount) {
+      buckets[hr] = (buckets[hr] ?? 0) + Math.max(0, entry.amount_pesos || 0);
+    }
+  }
+
+  // Return last 12 buckets (or all if fewer) so the sparkline stays readable
+  return buckets.length > 12 ? buckets.slice(buckets.length - 12) : buckets;
 }

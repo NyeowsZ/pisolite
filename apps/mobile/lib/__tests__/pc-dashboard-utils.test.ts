@@ -4,6 +4,7 @@ import type { PcDto, RatePreset } from "@pisolite/shared";
 import {
   DEFAULT_DASHBOARD_RATE_PRESETS,
   aggregateDashboardKpis,
+  buildHourlySalesSparkline,
   classifyPcStatus,
   computePcStatusCounts,
   computeWallClockRemainingSeconds,
@@ -375,6 +376,30 @@ describe("pc-dashboard-utils", () => {
         sorted.map((p) => p.id),
         ["pc-low", "pc-1", "pc-3", "pc-2", "pc-4", "pc-5"],
       );
+    });
+
+    it("builds hourly sales sparkline buckets", () => {
+      const now = new Date(2026, 11, 17, 10, 30, 0);
+      const buckets = buildHourlySalesSparkline(
+        [
+          {
+            amount_pesos: 20,
+            created_at: new Date(2026, 11, 17, 8, 15, 0).toISOString(),
+          },
+          {
+            amount_pesos: 50,
+            created_at: new Date(2026, 11, 17, 8, 45, 0).toISOString(),
+          },
+          {
+            amount_pesos: 30,
+            created_at: new Date(2026, 11, 17, 10, 5, 0).toISOString(),
+          },
+        ],
+        now,
+      );
+      assert.equal(buckets.length, 11);
+      assert.equal(buckets[8], 70);
+      assert.equal(buckets[10], 30);
     });
   });
 });

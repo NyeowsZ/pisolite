@@ -1,145 +1,146 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Text, View } from "react-native";
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { ChevronRightIcon } from "react-native-heroicons/outline";
 import { AnimatedPressable } from "../common/AnimatedPressable";
 import { CARD_SHADOW } from "../common/cardStyles";
 import {
   formatPeso,
   type DashboardKpiSummary,
-  type PcStatusFilter,
 } from "../../lib/pc-dashboard-utils";
 
 export interface ShopKpiHeroCardProps {
   kpis: DashboardKpiSummary;
-  activeFilter: PcStatusFilter;
-  onSelectFilter: (filter: PcStatusFilter) => void;
+  sparklinePoints: ReadonlyArray<number>;
   onPressSales: () => void;
+}
+
+const CHART_WIDTH = 280;
+const CHART_HEIGHT = 48;
+const PAD_X = 4;
+const PAD_Y = 6;
+
+function buildSparklinePaths(points: ReadonlyArray<number>): {
+  linePath: string;
+  areaPath: string;
+  lastX: number;
+  lastY: number;
+  hasActivity: boolean;
+} {
+  const safe = points.length >= 2 ? points : [0, ...points, 0];
+  const maxVal = Math.max(...safe, 0);
+  const hasActivity = maxVal > 0;
+  const usableW = CHART_WIDTH - PAD_X * 2;
+  const usableH = CHART_HEIGHT - PAD_Y * 2;
+  const stepX = usableW / Math.max(1, safe.length - 1);
+
+  const coords = safe.map((val, idx) => {
+    const x = PAD_X + idx * stepX;
+    const ratio = hasActivity ? val / maxVal : 0;
+    const y = hasActivity
+      ? PAD_Y + usableH * (1 - ratio)
+      : CHART_HEIGHT - PAD_Y;
+    return { x, y };
+  });
+
+  const linePath = coords
+    .map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+    .join(" ");
+
+  const first = coords[0]!;
+  const last = coords[coords.length - 1]!;
+  const baseY = CHART_HEIGHT;
+  const areaPath = `${linePath} L ${last.x.toFixed(1)} ${baseY} L ${first.x.toFixed(1)} ${baseY} Z`;
+
+  return { linePath, areaPath, lastX: last.x, lastY: last.y, hasActivity };
 }
 
 export function ShopKpiHeroCard({
   kpis,
-  activeFilter,
-  onSelectFilter,
+  sparklinePoints,
   onPressSales,
 }: ShopKpiHeroCardProps) {
-  const readyPcs = Math.max(0, kpis.onlinePcs - kpis.activeSessions);
+  const sparkline = useMemo(
+    () => buildSparklinePaths(sparklinePoints),
+    [sparklinePoints],
+  );
 
-  const toggleFilter = (target: PcStatusFilter) => {
-    onSelectFilter(activeFilter === target ? "all" : target);
-  };
+  const strokeColor = sparkline.hasActivity ? "#7C3AED" : "#D4D4D8";
 
   return (
     <View
       className="rounded-card border border-border bg-surface p-4"
       style={CARD_SHADOW as object}
     >
-      {/* Tappable Today's Cash Sales Row */}
+      {/* Tappable Today's Cash Sales + Sparkline */}
       <AnimatedPressable
         onPress={onPressSales}
         accessibilityRole="button"
         accessibilityLabel="Open sales ledger"
-        className="flex-row items-center justify-between gap-3"
       >
-        <View className="flex-1">
-          <Text className="text-xs font-medium text-muted-foreground">
-            Today&apos;s Cash Sales
-          </Text>
-          <Text
-            numberOfLines={1}
-            className={`mt-1 text-3xl font-bold font-mono tabular-nums tracking-tight ${
-              kpis.todayRevenuePesos === 0
-                ? "text-muted-foreground/50"
-                : "text-foreground"
-            }`}
-          >
-            {formatPeso(kpis.todayRevenuePesos)}
-          </Text>
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="flex-1">
+            <Text className="text-xs font-medium text-muted-foreground">
+              Today&apos;s Cash Sales
+            </Text>
+            <Text
+              numberOfLines={1}
+              className={`mt-1 text-3xl font-bold font-mono tabular-nums tracking-tight ${
+                kpis.todayRevenuePesos === 0
+                  ? "text-muted-foreground/50"
+                  : "text-foreground"
+              }`}
+            >
+              {formatPeso(kpis.todayRevenuePesos)}
+            </Text>
+          </View>
+
+          <View className="flex-row items-center gap-0.5 pt-0.5">
+            <Text className="text-xs font-semibold text-primary">Ledger</Text>
+            <ChevronRightIcon size={14} color="#7C3AED" strokeWidth={2.2} />
+          </View>
         </View>
 
-        <View className="flex-row items-center gap-0.5">
-          <Text className="text-xs font-semibold text-primary">Ledger</Text>
-          <ChevronRightIcon size={14} color="#7C3AED" strokeWidth={2.2} />
+        {/* Sparkline Graph */}
+        <View className="mt-3">
+          <Svg
+            width="100%"
+            height={CHART_HEIGHT}
+            viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+            preserveAspectRatio="none"
+          >
+            <Defs>
+              <LinearGradient id="kpiSparkFill" x1="0" y1="0" x2="0" y2="1">
+                <Stop
+                  offset="0%"
+                  stopColor="#7C3AED"
+                  stopOpacity={sparkline.hasActivity ? 0.18 : 0}
+                />
+                <Stop offset="100%" stopColor="#7C3AED" stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            {sparkline.hasActivity ? (
+              <Path d={sparkline.areaPath} fill="url(#kpiSparkFill)" />
+            ) : null}
+            <Path
+              d={sparkline.linePath}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {sparkline.hasActivity ? (
+              <Circle
+                cx={sparkline.lastX}
+                cy={sparkline.lastY}
+                r={3.2}
+                fill="#7C3AED"
+              />
+            ) : null}
+          </Svg>
         </View>
       </AnimatedPressable>
-
-      {/* Interactive 4-Column Fleet Counters (tap to filter PCs) */}
-      <View className="mt-4 flex-row border-t border-border-subtle pt-3">
-        <AnimatedPressable
-          onPress={() => toggleFilter("in_use")}
-          accessibilityRole="button"
-          accessibilityState={{ selected: activeFilter === "in_use" }}
-          className={`flex-1 items-center rounded-input py-1.5 ${
-            activeFilter === "in_use" ? "bg-success/10" : ""
-          } ${kpis.inUsePcs === 0 ? "opacity-55" : ""}`}
-        >
-          <Text className="text-[11px] font-medium text-muted-foreground">
-            Active
-          </Text>
-          <Text
-            className={`mt-0.5 text-base font-bold font-mono tabular-nums ${
-              kpis.inUsePcs === 0 ? "text-muted-foreground" : "text-success"
-            }`}
-          >
-            {kpis.inUsePcs}
-          </Text>
-        </AnimatedPressable>
-
-        <AnimatedPressable
-          onPress={() => toggleFilter("locked")}
-          accessibilityRole="button"
-          accessibilityState={{ selected: activeFilter === "locked" }}
-          className={`flex-1 items-center rounded-input py-1.5 ${
-            activeFilter === "locked" ? "bg-primary/10" : ""
-          } ${readyPcs === 0 ? "opacity-55" : ""}`}
-        >
-          <Text className="text-[11px] font-medium text-muted-foreground">
-            Ready
-          </Text>
-          <Text
-            className={`mt-0.5 text-base font-bold font-mono tabular-nums ${
-              readyPcs === 0 ? "text-muted-foreground" : "text-foreground"
-            }`}
-          >
-            {readyPcs}
-          </Text>
-        </AnimatedPressable>
-
-        <AnimatedPressable
-          onPress={() => toggleFilter("paused")}
-          accessibilityRole="button"
-          accessibilityState={{ selected: activeFilter === "paused" }}
-          className={`flex-1 items-center rounded-input py-1.5 ${
-            activeFilter === "paused" ? "bg-warning/10" : ""
-          } ${kpis.pausedPcs === 0 ? "opacity-55" : ""}`}
-        >
-          <Text className="text-[11px] font-medium text-muted-foreground">
-            Paused
-          </Text>
-          <Text
-            className={`mt-0.5 text-base font-bold font-mono tabular-nums ${
-              kpis.pausedPcs === 0 ? "text-muted-foreground" : "text-warning"
-            }`}
-          >
-            {kpis.pausedPcs}
-          </Text>
-        </AnimatedPressable>
-
-        <AnimatedPressable
-          onPress={() => toggleFilter("offline")}
-          accessibilityRole="button"
-          accessibilityState={{ selected: activeFilter === "offline" }}
-          className={`flex-1 items-center rounded-input py-1.5 ${
-            activeFilter === "offline" ? "bg-muted" : ""
-          } ${kpis.offlinePcs === 0 ? "opacity-55" : ""}`}
-        >
-          <Text className="text-[11px] font-medium text-muted-foreground">
-            Offline
-          </Text>
-          <Text className="mt-0.5 text-base font-bold font-mono tabular-nums text-muted-foreground">
-            {kpis.offlinePcs}
-          </Text>
-        </AnimatedPressable>
-      </View>
 
       {kpis.pendingOfflineGrants > 0 ? (
         <AnimatedPressable

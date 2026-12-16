@@ -25,6 +25,7 @@ import { HomeSkeleton } from "../home/HomeSkeleton";
 import { ownerApi } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-context";
 import {
+  MOCK_SALES_SPARKLINE,
   MOCK_TODAY_REVENUE_PESOS,
   createMockPcFleet,
 } from "../../lib/mock-pcs";
@@ -36,6 +37,7 @@ import { openOwnerMenu } from "../../lib/owner-menu-store";
 import { offlineGrantQueue } from "../../lib/offline-store";
 import {
   aggregateDashboardKpis,
+  buildHourlySalesSparkline,
   computePcStatusCounts,
   filterPcsByStatus,
   getRealtimeBadgeInfo,
@@ -153,6 +155,14 @@ export function HomeScreen() {
   const todayRevenuePesos = mockPreviewEnabled
     ? MOCK_TODAY_REVENUE_PESOS
     : (salesQuery.data?.total_pesos ?? 0);
+
+  const sparklinePoints = useMemo(
+    () =>
+      mockPreviewEnabled
+        ? MOCK_SALES_SPARKLINE
+        : buildHourlySalesSparkline(salesQuery.data?.entries ?? []),
+    [mockPreviewEnabled, salesQuery.data?.entries],
+  );
 
   const kpis = useMemo(
     () => aggregateDashboardKpis(pcs, todayRevenuePesos, pendingGrantsCount),
@@ -275,8 +285,7 @@ export function HomeScreen() {
         <View className="px-4 pt-4">
           <ShopKpiHeroCard
             kpis={kpis}
-            activeFilter={statusFilter}
-            onSelectFilter={setStatusFilter}
+            sparklinePoints={sparklinePoints}
             onPressSales={() => router.push("/sales" as Href)}
           />
         </View>

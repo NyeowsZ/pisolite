@@ -1,6 +1,9 @@
 import type { PcDto } from "@pisolite/shared";
 
 export const MOCK_TODAY_REVENUE_PESOS = 1485;
+export const MOCK_SALES_SPARKLINE: readonly number[] = [
+  40, 85, 120, 95, 160, 210, 175, 240, 190, 170,
+];
 
 export function createMockPcFleet(): PcDto[] {
   const nowIso = new Date().toISOString();
