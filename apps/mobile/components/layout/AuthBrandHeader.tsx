@@ -1,7 +1,9 @@
 import React from "react";
-import { Text, View, useWindowDimensions } from "react-native";
+import { Image, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AnimatedPressable } from "../common/AnimatedPressable";
+
+const APP_LOGO = require("../../assets/images/logo.png");
 
 export interface AuthBrandHeaderProps {
   title?: string;
@@ -47,11 +49,16 @@ export function AuthBrandHeader({
       </View>
 
       <View className="items-center justify-center">
-        <View className="mb-2.5 h-12 w-12 items-center justify-center rounded-card bg-primary-foreground/15">
-          <Text className="text-xl font-bold tracking-tight text-primary-foreground">
-            PL
-          </Text>
-        </View>
+        <Image
+          source={APP_LOGO}
+          accessibilityLabel="PisoLite logo"
+          resizeMode="contain"
+          className="mb-2.5 rounded-card"
+          style={{
+            width: isCompact ? 48 : 56,
+            height: isCompact ? 48 : 56,
+          }}
+        />
         <Text
           numberOfLines={1}
           className="text-center text-2xl font-bold tracking-tight text-primary-foreground"
