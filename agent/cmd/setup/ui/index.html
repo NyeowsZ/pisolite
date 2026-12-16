@@ -313,7 +313,13 @@
         $('btnNextLabel').textContent = 'Install';
         $('btnNextIcon').classList.add('hidden');
         $('btnNext').disabled = state.apiChecking;
+        const needsVerify = isCustomApiUrl() && !state.apiHealthOK;
+        $('btnNext').classList.toggle('opacity-45', needsVerify);
+        $('btnNext').classList.toggle('cursor-not-allowed', needsVerify);
+        $('btnNext').classList.toggle('cursor-pointer', !needsVerify);
       } else if (state.step === 2) {
+        $('btnNext').classList.remove('opacity-45', 'cursor-not-allowed');
+        $('btnNext').classList.add('cursor-pointer');
         $('btnNextIcon').classList.add('hidden');
         if (state.installDone) {
           $('btnNextLabel').textContent = 'Finish';
