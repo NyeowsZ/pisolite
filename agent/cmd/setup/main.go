@@ -17,6 +17,7 @@ import (
 var embeddedIconICO []byte
 
 var defaultAPIBaseURL = "http://localhost:3000"
+var appVersion = "v0.1.0-dev"
 
 func buildPreFlightOpts(dryRun bool) installer.PreFlightOptions {
 	return installer.PreFlightOptions{

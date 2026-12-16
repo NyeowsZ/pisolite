@@ -94,9 +94,15 @@ func TestNormalizeInstallRequest(t *testing.T) {
 		t.Fatalf("boolean flags should be preserved")
 	}
 
-	custom := normalizeInstallRequest(installRequest{InstallDir: `  D:\PisoLite  `})
+	custom := normalizeInstallRequest(installRequest{
+		InstallDir: `  D:\PisoLite  `,
+		APIBaseURL: "  https://selfhosted.example.com/  ",
+	})
 	if custom.InstallDir != `D:\PisoLite` {
 		t.Fatalf("expected trimmed custom dir, got %q", custom.InstallDir)
+	}
+	if custom.APIBaseURL != "https://selfhosted.example.com" {
+		t.Fatalf("expected trimmed custom APIBaseURL, got %q", custom.APIBaseURL)
 	}
 }
 

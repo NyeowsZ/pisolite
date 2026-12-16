@@ -52,6 +52,7 @@ type preFlightReportDTO struct {
 
 type installRequest struct {
 	InstallDir string `json:"installDir"`
+	APIBaseURL string `json:"apiBaseUrl"`
 	DoService  bool   `json:"doService"`
 	DoUninst   bool   `json:"doUninst"`
 	DoWebView2 bool   `json:"doWebView2"`
@@ -115,6 +116,10 @@ func normalizeInstallRequest(req installRequest) installRequest {
 	if req.InstallDir == "" {
 		req.InstallDir = config.DefaultInstallDir
 	}
+	req.APIBaseURL = strings.TrimRight(strings.TrimSpace(req.APIBaseURL), "/")
+	if req.APIBaseURL == "" {
+		req.APIBaseURL = defaultAPIBaseURL
+	}
 	return req
 }
 
@@ -150,7 +155,7 @@ func runWebViewWizard(preview bool) int {
 		AutoFocus: true,
 		DataPath:  dataPath,
 		WindowOptions: webview2.WindowOptions{
-			Title:  "PisoLite PC Agent Setup",
+			Title:  fmt.Sprintf("PisoLite PC Agent Setup (%s)", appVersion),
 			Width:  780,
 			Height: 580,
 			Center: true,
@@ -198,12 +203,18 @@ func runWebViewWizard(preview bool) int {
 		return buildSetupMeta(defaultAPIBaseURL, config.DefaultInstallDir, preview, embeddedIconICO)
 	})
 
-	_ = w.Bind("setupRunPreFlight", func() preFlightReportDTO {
+	_ = w.Bind("setupRunPreFlight", func(apiURL string) preFlightReportDTO {
+		targetAPI := strings.TrimRight(strings.TrimSpace(apiURL), "/")
+		if targetAPI == "" {
+			targetAPI = defaultAPIBaseURL
+		}
 		if preview {
 			time.Sleep(250 * time.Millisecond)
-			return buildPreviewPreFlightReport(defaultAPIBaseURL)
+			return buildPreviewPreFlightReport(targetAPI)
 		}
-		rep := installer.RunPreFlight(buildPreFlightOpts(false))
+		opts := buildPreFlightOpts(false)
+		opts.APIBaseURL = targetAPI
+		rep := installer.RunPreFlight(opts)
 		mu.Lock()
 		lastReport = rep
 		mu.Unlock()
@@ -234,7 +245,7 @@ func runWebViewWizard(preview bool) int {
 				}{
 					{15, "[1/5] Stopping any running PisoLite service or processes..."},
 					{35, "[2/5] Edge WebView2 Runtime already installed (or skipped)."},
-					{60, fmt.Sprintf("[3/5] Extracting binaries to %s...", req.InstallDir)},
+					{60, fmt.Sprintf("[3/5] Extracting binaries to %s & saving API URL (%s)...", req.InstallDir, req.APIBaseURL)},
 					{80, "[4/5] Registering PisoLite Windows Service & Apps/Features entry..."},
 					{95, "[5/5] Starting PisoLite Windows Service..."},
 					{100, "PisoLite installation completed successfully! (preview mode — no system changes made)"},
@@ -277,6 +288,10 @@ func runWebViewWizard(preview bool) int {
 			pushProgress(50, fmt.Sprintf("[3/5] Extracting binaries to %s...", req.InstallDir))
 			if err := installer.ExtractBinaries(req.InstallDir, embeddedAgent, embeddedUI); err != nil {
 				fail("ERROR: " + err.Error())
+				return
+			}
+			if err := config.SaveAgentConfig(config.DefaultDataDir, req.APIBaseURL); err != nil {
+				fail("ERROR: Failed to save Cloud API URL: " + err.Error())
 				return
 			}
 

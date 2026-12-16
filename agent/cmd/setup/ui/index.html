@@ -90,6 +90,12 @@
           </div>
 
           <div class="space-y-1.5">
+            <label for="editApiUrl" class="block text-xs font-medium text-muted-foreground">Cloud API URL</label>
+            <input id="editApiUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-shop.vercel.app"
+              class="w-full h-9 px-3 rounded-input bg-surface-elevated border border-border text-foreground font-mono text-xs shadow-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/25 transition-all" />
+          </div>
+
+          <div class="space-y-1.5">
             <label for="editDir" class="block text-xs font-medium text-muted-foreground">Destination Folder</label>
             <div class="flex gap-2">
               <input id="editDir" type="text" autocomplete="off" spellcheck="false"
@@ -331,7 +337,8 @@
       updateButtons();
 
       try {
-        const rep = hasBridge() ? await window.setupRunPreFlight() : await mockBridge.runPreFlight();
+        const apiUrl = $('editApiUrl').value.trim();
+        const rep = hasBridge() ? await window.setupRunPreFlight(apiUrl) : await mockBridge.runPreFlight(apiUrl);
         state.report = rep;
         renderChecks(rep);
       } catch (err) {
@@ -409,6 +416,7 @@
 
       const opts = {
         installDir: $('editDir').value.trim(),
+        apiBaseUrl: $('editApiUrl').value.trim(),
         doService: $('chkService').checked,
         doUninst: $('chkUninst').checked,
         doWebView2: $('chkWebView2').checked,
@@ -426,6 +434,11 @@
 
     $('btnRecheck').addEventListener('click', runPreFlight);
     $('chkFreeze').addEventListener('change', updateButtons);
+    $('editApiUrl').addEventListener('input', () => {
+      const v = $('editApiUrl').value.trim() || 'http://localhost:3000';
+      $('apiSubtitle').textContent = v;
+      $('apiSubtitle').title = v;
+    });
     $('btnBrowse').addEventListener('click', async () => {
       const selected = hasBridge() ? await window.setupBrowseFolder() : await mockBridge.browseFolder();
       if (selected) $('editDir').value = selected;
@@ -450,6 +463,7 @@
       state.preview = !!meta.preview;
       $('apiSubtitle').textContent = meta.apiBaseUrl;
       $('apiSubtitle').title = meta.apiBaseUrl;
+      $('editApiUrl').value = meta.apiBaseUrl || 'http://localhost:3000';
       $('editDir').value = meta.defaultInstallDir || 'C:\\Program Files\\PisoLite';
       if (meta.preview) $('previewBadge').classList.remove('hidden');
       if (meta.iconDataUri) $('brandLogo').src = meta.iconDataUri;
