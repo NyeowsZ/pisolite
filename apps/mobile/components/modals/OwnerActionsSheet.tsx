@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowPathIcon,
   ArrowRightOnRectangleIcon,
+  BeakerIcon,
   Cog6ToothIcon,
   KeyIcon,
   QrCodeIcon,
@@ -16,12 +17,14 @@ export interface OwnerActionsSheetProps {
   visible: boolean;
   pendingGrantsCount: number;
   isRealtimeLive: boolean;
+  mockPreviewEnabled: boolean;
   onClose: () => void;
   onAddPc: () => void;
   onOpenOfflineCodes: () => void;
   onOpenSettings: () => void;
   onRefresh: () => void;
   onReconnectRealtime: () => void;
+  onToggleMockPreview: () => void;
   onSignOut: () => void;
 }
 
@@ -92,12 +95,14 @@ export function OwnerActionsSheet({
   visible,
   pendingGrantsCount,
   isRealtimeLive,
+  mockPreviewEnabled,
   onClose,
   onAddPc,
   onOpenOfflineCodes,
   onOpenSettings,
   onRefresh,
   onReconnectRealtime,
+  onToggleMockPreview,
   onSignOut,
 }: OwnerActionsSheetProps) {
   const insets = useSafeAreaInsets();
@@ -180,6 +185,19 @@ export function OwnerActionsSheet({
                 onPress={() => runAndClose(onReconnectRealtime)}
               />
             ) : null}
+
+            <ActionRow
+              icon={<BeakerIcon size={20} color="#7C3AED" />}
+              title={
+                mockPreviewEnabled ? "Exit Mock PC Preview" : "Preview Mock PCs"
+              }
+              subtitle={
+                mockPreviewEnabled
+                  ? "Return to your live shop PCs"
+                  : "Populate Home with 8 sample PCs across all states"
+              }
+              onPress={() => runAndClose(onToggleMockPreview)}
+            />
 
             <ActionRow
               icon={<ArrowRightOnRectangleIcon size={20} color="#DC2626" />}

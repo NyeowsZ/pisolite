@@ -23,6 +23,14 @@ import { ShopKpiHeroCard } from "../home/ShopKpiHeroCard";
 import { HomeSkeleton } from "../home/HomeSkeleton";
 import { ownerApi } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-context";
+import {
+  MOCK_TODAY_REVENUE_PESOS,
+  createMockPcFleet,
+} from "../../lib/mock-pcs";
+import {
+  setMockPreviewEnabled,
+  useMockPreviewEnabled,
+} from "../../lib/mock-preview-store";
 import { offlineGrantQueue } from "../../lib/offline-store";
 import {
   aggregateDashboardKpis,
@@ -61,6 +69,15 @@ export function HomeScreen() {
   const [statusFilter, setStatusFilter] = useState<PcStatusFilter>("all");
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const mockPreviewEnabled = useMockPreviewEnabled();
+  const [mockStartedAtMs, setMockStartedAtMs] = useState<number>(() => Date.now());
+  const mockPcs = useMemo(() => createMockPcFleet(), []);
+
+  useEffect(() => {
+    if (mockPreviewEnabled) {
+      setMockStartedAtMs(Date.now());
+    }
+  }, [mockPreviewEnabled]);
 
   const todayFromIso = useMemo(() => getStartOfTodayIso(), []);
 
@@ -138,9 +155,14 @@ export function HomeScreen() {
     };
   }, [isAuthenticated, refreshPendingGrants]);
 
-  const pcs = useMemo(() => pcsQuery.data?.pcs ?? [], [pcsQuery.data?.pcs]);
-  const syncedAtMs = pcsQuery.dataUpdatedAt || nowMs;
-  const todayRevenuePesos = salesQuery.data?.total_pesos ?? 0;
+  const livePcs = useMemo(() => pcsQuery.data?.pcs ?? [], [pcsQuery.data?.pcs]);
+  const pcs = mockPreviewEnabled ? mockPcs : livePcs;
+  const syncedAtMs = mockPreviewEnabled
+    ? mockStartedAtMs
+    : pcsQuery.dataUpdatedAt || nowMs;
+  const todayRevenuePesos = mockPreviewEnabled
+    ? MOCK_TODAY_REVENUE_PESOS
+    : (salesQuery.data?.total_pesos ?? 0);
 
   const kpis = useMemo(
     () => aggregateDashboardKpis(pcs, todayRevenuePesos, pendingGrantsCount),
@@ -244,6 +266,28 @@ export function HomeScreen() {
           />
         }
       >
+        {/* Mock Preview Banner */}
+        {mockPreviewEnabled ? (
+          <View className="mx-4 mt-3 flex-row items-center justify-between rounded-input border border-primary/30 bg-primary/10 px-3.5 py-2.5">
+            <View className="flex-1 pr-2">
+              <Text className="text-xs font-semibold text-primary">
+                Mock Preview Mode (8 sample PCs)
+              </Text>
+              <Text className="text-[11px] text-muted-foreground">
+                Showing all station states with live ticking timers
+              </Text>
+            </View>
+            <AnimatedPressable
+              onPress={() => setMockPreviewEnabled(false)}
+              className="rounded-full bg-surface px-3 py-1 border border-border"
+            >
+              <Text className="text-xs font-semibold text-foreground">
+                Exit
+              </Text>
+            </AnimatedPressable>
+          </View>
+        ) : null}
+
         {/* Shop Snapshot (Hero KPI Card) */}
         <View className="px-4 pt-4">
           <ShopKpiHeroCard

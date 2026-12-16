@@ -7,6 +7,10 @@ import { OwnerActionsSheet } from "../../components/modals/OwnerActionsSheet";
 import { useAuth } from "../../lib/auth-context";
 import { offlineGrantQueue } from "../../lib/offline-store";
 import { ownerQueryKeys } from "../../lib/query-keys";
+import {
+  toggleMockPreview,
+  useMockPreviewEnabled,
+} from "../../lib/mock-preview-store";
 import { useOwnerRealtime } from "../../lib/use-owner-realtime";
 
 function routeNameToTab(routeName: string): OwnerNavTab {
@@ -29,6 +33,7 @@ export default function OwnerTabsLayout() {
 
   const [actionsSheetOpen, setActionsSheetOpen] = useState(false);
   const [pendingGrantsCount, setPendingGrantsCount] = useState(0);
+  const mockPreviewEnabled = useMockPreviewEnabled();
 
   const realtime = useOwnerRealtime({
     isAuthenticated,
@@ -94,12 +99,14 @@ export default function OwnerTabsLayout() {
         visible={actionsSheetOpen}
         pendingGrantsCount={pendingGrantsCount}
         isRealtimeLive={realtime.isRealtimeSubscribed}
+        mockPreviewEnabled={mockPreviewEnabled}
         onClose={() => setActionsSheetOpen(false)}
         onAddPc={() => router.push("/add-pc" as Href)}
         onOpenOfflineCodes={() => router.push("/offline" as Href)}
         onOpenSettings={() => router.push("/settings" as Href)}
         onRefresh={handleGlobalRefresh}
         onReconnectRealtime={() => realtime.reconnect()}
+        onToggleMockPreview={toggleMockPreview}
         onSignOut={() => void logout()}
       />
     </View>
