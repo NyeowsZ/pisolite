@@ -120,18 +120,22 @@ export function OwnerActionsSheet({
               />
             ) : null}
 
-            <ActionRow
-              icon={<BeakerIcon size={20} color="#7C3AED" />}
-              title={
-                mockPreviewEnabled ? "Exit Mock PC Preview" : "Preview Mock PCs"
-              }
-              subtitle={
-                mockPreviewEnabled
-                  ? "Return to your live shop PCs"
-                  : "Populate Home with sample PCs across all states"
-              }
-              onPress={() => runAndClose(onToggleMockPreview)}
-            />
+            {__DEV__ ? (
+              <ActionRow
+                icon={<BeakerIcon size={20} color="#7C3AED" />}
+                title={
+                  mockPreviewEnabled
+                    ? "Exit Mock PC Preview"
+                    : "Preview Mock PCs"
+                }
+                subtitle={
+                  mockPreviewEnabled
+                    ? "Return to your live shop PCs"
+                    : "Populate Home with sample PCs across all states"
+                }
+                onPress={() => runAndClose(onToggleMockPreview)}
+              />
+            ) : null}
 
             <ActionRow
               icon={<ArrowRightOnRectangleIcon size={20} color="#DC2626" />}

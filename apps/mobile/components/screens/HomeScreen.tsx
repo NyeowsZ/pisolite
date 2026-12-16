@@ -61,7 +61,7 @@ export function HomeScreen() {
   const [statusFilter, setStatusFilter] = useState<PcStatusFilter>("all");
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const mockPreviewEnabled = useMockPreviewEnabled();
+  const mockPreviewEnabled = useMockPreviewEnabled() && __DEV__;
   const [mockStartedAtMs, setMockStartedAtMs] = useState<number>(() => Date.now());
   const mockPcs = useMemo(() => createMockPcFleet(), []);
 
