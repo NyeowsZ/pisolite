@@ -1,0 +1,84 @@
+name: Build Windows Installer (EXE)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_mode:
+        description: "Build mode (test uploads artifact only; release publishes a GitHub Release)"
+        required: true
+        default: "test"
+        type: choice
+        options:
+          - test
+          - release
+      api_base_url:
+        description: "Cloud API Base URL to bake into the agent (leave empty to use repo variable PISOLITE_API_BASE_URL)"
+        required: false
+        default: ""
+        type: string
+      release_tag:
+        description: "Release tag when release_mode=release (e.g. agent-v0.1.0; auto-generated if empty)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    name: Build PisoLite-Setup.exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache-dependency-path: agent/go.sum
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "apps/pc-ui/src-tauri -> target"
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build PisoLite-Setup.exe
+        shell: pwsh
+        env:
+          PISOLITE_API_BASE_URL: ${{ inputs.api_base_url || vars.PISOLITE_API_BASE_URL || '' }}
+        run: |
+          powershell -ExecutionPolicy Bypass -File agent/scripts/build.ps1
+
+      - name: Upload PisoLite-Setup.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PisoLite-Setup-exe
+          path: agent/dist/PisoLite-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: ${{ inputs.release_mode == 'release' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ inputs.release_tag }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            $shortSha = "${{ github.sha }}".Substring(0, 7)
+            $tag = "agent-$(Get-Date -Format 'yyyyMMdd-HHmm')-$shortSha"
+          }
+          gh release create $tag agent/dist/PisoLite-Setup.exe `
+            --title "PisoLite Windows Agent ($tag)" `
+            --notes "Automated Windows installer build from commit ${{ github.sha }}."
