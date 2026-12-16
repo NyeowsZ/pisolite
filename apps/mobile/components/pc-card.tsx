@@ -1,6 +1,12 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
+import {
+  ComputerDesktopIcon,
+  SignalSlashIcon,
+  WrenchScrewdriverIcon,
+} from "react-native-heroicons/outline";
 import type { PcDto } from "@pisolite/shared";
+import { CARD_SHADOW } from "./common/cardStyles";
 import {
   classifyPcStatus,
   computeWallClockRemainingSeconds,
@@ -16,20 +22,20 @@ export interface PcCardProps {
   onPress: (pc: PcDto) => void;
 }
 
-const BADGE_BG_CLASS: Record<PcStatusBadgeTone, string> = {
-  success: "bg-success",
-  muted: "bg-muted",
-  warning: "bg-warning",
-  info: "bg-info",
-  destructive: "bg-destructive",
+const STATUS_TEXT_CLASS: Record<PcStatusBadgeTone, string> = {
+  success: "text-success",
+  muted: "text-muted-foreground",
+  warning: "text-warning",
+  info: "text-info",
+  destructive: "text-destructive",
 };
 
-const BADGE_TEXT_CLASS: Record<PcStatusBadgeTone, string> = {
-  success: "text-success-foreground",
-  muted: "text-muted-foreground",
-  warning: "text-warning-foreground",
-  info: "text-info-foreground",
-  destructive: "text-destructive-foreground",
+const ICON_COLOR: Record<PcStatusBadgeTone, string> = {
+  success: "#047857",
+  muted: "#71717A",
+  warning: "#B45309",
+  info: "#0369A1",
+  destructive: "#DC2626",
 };
 
 export const PcCard: React.FC<PcCardProps> = ({
@@ -53,52 +59,84 @@ export const PcCard: React.FC<PcCardProps> = ({
   const statusInfo = classifyPcStatus(pc, remainingSeconds);
   const subtitle = getSessionDisplayLabel(pc);
 
+  const isOffline = pc.status === "offline";
+  const isMaintenance = Boolean(pc.is_maintenance) || pc.status === "maintenance";
+  const statusTone: PcStatusBadgeTone = isOffline ? "muted" : statusInfo.tone;
+
   return (
     <Pressable
       onPress={() => onPress(pc)}
-      className="min-h-[88px] rounded-card border border-border bg-surface p-4 active:opacity-80"
+      className={`justify-between rounded-card border border-border p-3.5 active:opacity-80 ${
+        isOffline ? "bg-surface/75 opacity-75" : "bg-surface"
+      }`}
+      style={[
+        { minHeight: 128 },
+        !isOffline ? (CARD_SHADOW as object) : undefined,
+      ]}
       accessibilityRole="button"
       accessibilityLabel={`Open controls for ${pc.label}, status ${statusInfo.label}`}
     >
+      {/* Top row: bare colored PC icon + PC label + plain status text */}
       <View className="flex-row items-start justify-between gap-2">
-        <View className="flex-1">
-          <View className="flex-row items-center gap-2">
-            <Text className="text-base font-bold font-mono tabular-nums text-foreground">
+        <View className="flex-row items-center gap-2">
+          {isMaintenance ? (
+            <WrenchScrewdriverIcon
+              size={22}
+              color={ICON_COLOR[statusTone]}
+              strokeWidth={1.9}
+            />
+          ) : isOffline ? (
+            <SignalSlashIcon
+              size={22}
+              color={ICON_COLOR[statusTone]}
+              strokeWidth={1.9}
+            />
+          ) : (
+            <ComputerDesktopIcon
+              size={22}
+              color={ICON_COLOR[statusTone]}
+              strokeWidth={1.9}
+            />
+          )}
+          <View>
+            <Text
+              numberOfLines={1}
+              className="text-sm font-bold font-mono tabular-nums text-foreground"
+            >
               {pc.label}
             </Text>
             {pc.keypad_number !== null && pc.keypad_number !== undefined ? (
-              <Text className="text-xs font-mono tabular-nums text-muted-foreground">
+              <Text className="text-[10px] font-mono tabular-nums text-muted-foreground">
                 #{String(pc.keypad_number).padStart(2, "0")}
               </Text>
             ) : null}
           </View>
-          <Text
-            numberOfLines={1}
-            className="mt-1 text-xs text-muted-foreground"
-          >
-            {subtitle}
-          </Text>
         </View>
 
-        {/* Text-only status pill (no leading dot per DESIGN_CONTEXT.md) */}
-        <View
-          className={`rounded-full px-2.5 py-1 ${BADGE_BG_CLASS[statusInfo.tone]}`}
+        <Text
+          numberOfLines={1}
+          className={`text-[11px] font-semibold ${STATUS_TEXT_CLASS[statusTone]}`}
         >
-          <Text
-            className={`text-xs font-semibold ${BADGE_TEXT_CLASS[statusInfo.tone]}`}
-          >
-            {statusInfo.label}
-          </Text>
-        </View>
+          {statusInfo.label}
+        </Text>
       </View>
 
-      <View className="mt-3 flex-row items-center justify-between border-t border-border-subtle pt-2.5">
-        <Text className="text-xs text-muted-foreground">
-          {pc.active_session ? "Time Remaining" : "Tap to control"}
+      {/* Bottom: Session subtitle + prominent tabular timer */}
+      <View className="mt-3 border-t border-border-subtle pt-2.5">
+        <Text
+          numberOfLines={1}
+          className="text-[11px] font-medium text-muted-foreground"
+        >
+          {subtitle}
         </Text>
         <Text
-          className={`text-base font-bold font-mono tabular-nums ${
-            statusInfo.isLowTime ? "text-destructive" : "text-foreground"
+          numberOfLines={1}
+          className={`mt-0.5 text-lg font-bold font-mono tabular-nums ${
+            statusInfo.isLowTime
+              ? "text-destructive"
+              : isOffline
+                ? "text-muted-foreground"
+                : "text-foreground"
           }`}
         >
           {remainingSeconds !== undefined

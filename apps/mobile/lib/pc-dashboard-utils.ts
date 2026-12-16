@@ -1,4 +1,4 @@
-import type { PcDto, RatePreset } from "@pisolite/shared";
+import type { PcDto, RatePreset, SalesEntryDto } from "@pisolite/shared";
 import type { RealtimeClientStatus } from "./realtime-client";
 
 export type PcStatusBadgeTone =
@@ -317,4 +317,137 @@ export function getStartOfTodayIso(now: Date = new Date()): string {
     0,
   );
   return start.toISOString();
+}
+
+export type PcStatusFilter =
+  | "all"
+  | "in_use"
+  | "locked"
+  | "paused"
+  | "maintenance"
+  | "offline";
+
+export type PcStatusCounts = Record<PcStatusFilter, number>;
+
+/**
+ * Classifies whether a PC matches a given dashboard status filter pill.
+ */
+export function matchesPcStatusFilter(
+  pc: PcDto,
+  filter: PcStatusFilter,
+): boolean {
+  if (filter === "all") return true;
+  if (filter === "maintenance") {
+    return Boolean(pc.is_maintenance) || pc.status === "maintenance";
+  }
+  if (filter === "offline") {
+    return pc.status === "offline";
+  }
+  if (filter === "paused") {
+    return pc.status === "paused" || pc.active_session?.status === "paused";
+  }
+  if (filter === "in_use") {
+    return pc.status === "in_use" && pc.active_session?.status !== "paused";
+  }
+  if (filter === "locked") {
+    return pc.status === "locked" && !pc.is_maintenance;
+  }
+  return false;
+}
+
+/**
+ * Filters a list of PCs by the active status filter pill.
+ */
+export function filterPcsByStatus(
+  pcs: ReadonlyArray<PcDto>,
+  filter: PcStatusFilter,
+): PcDto[] {
+  if (filter === "all") return [...pcs];
+  return pcs.filter((pc) => matchesPcStatusFilter(pc, filter));
+}
+
+/**
+ * Computes live badge counts for every PC status filter pill.
+ */
+export function computePcStatusCounts(
+  pcs: ReadonlyArray<PcDto>,
+): PcStatusCounts {
+  const counts: PcStatusCounts = {
+    all: pcs.length,
+    in_use: 0,
+    locked: 0,
+    paused: 0,
+    maintenance: 0,
+    offline: 0,
+  };
+
+  for (const pc of pcs) {
+    if (matchesPcStatusFilter(pc, "in_use")) counts.in_use += 1;
+    if (matchesPcStatusFilter(pc, "locked")) counts.locked += 1;
+    if (matchesPcStatusFilter(pc, "paused")) counts.paused += 1;
+    if (matchesPcStatusFilter(pc, "maintenance")) counts.maintenance += 1;
+    if (matchesPcStatusFilter(pc, "offline")) counts.offline += 1;
+  }
+
+  return counts;
+}
+
+function getPcSortPriority(pc: PcDto): number {
+  if (pc.status === "in_use" && pc.active_session?.status !== "paused") {
+    const rem = pc.active_session?.remaining_seconds;
+    if (typeof rem === "number" && rem <= 60) return 0; // Low time first
+    return 1; // Active in_use
+  }
+  if (pc.status === "paused" || pc.active_session?.status === "paused") {
+    return 2;
+  }
+  if (pc.is_maintenance || pc.status === "maintenance") {
+    return 4;
+  }
+  if (pc.status === "offline") {
+    return 5;
+  }
+  return 3; // Locked / Ready
+}
+
+/**
+ * Sorts PCs by operational priority (low-time -> active -> paused -> ready -> maintenance -> offline),
+ * then by keypad_number / natural label order.
+ */
+export function sortPcsForGrid(pcs: ReadonlyArray<PcDto>): PcDto[] {
+  return [...pcs].sort((a, b) => {
+    const prioDiff = getPcSortPriority(a) - getPcSortPriority(b);
+    if (prioDiff !== 0) return prioDiff;
+
+    const aNum = a.keypad_number ?? Number.MAX_SAFE_INTEGER;
+    const bNum = b.keypad_number ?? Number.MAX_SAFE_INTEGER;
+    if (aNum !== bNum) return aNum - bNum;
+
+    return a.label.localeCompare(b.label, undefined, { numeric: true });
+  });
+}
+
+/**
+ * Aggregates today's sales entries into an ordered array of hourly peso totals
+ * suitable for a compact sparkline graph (returns at least 6 buckets up to current hour).
+ */
+export function buildHourlySalesSparkline(
+  entries: ReadonlyArray<Pick<SalesEntryDto, "amount_pesos" | "created_at">>,
+  now: Date = new Date(),
+): number[] {
+  const currentHour = Math.max(5, Math.min(23, now.getHours()));
+  const bucketCount = currentHour + 1;
+  const buckets = new Array<number>(bucketCount).fill(0);
+
+  for (const entry of entries) {
+    const dt = new Date(entry.created_at);
+    if (Number.isNaN(dt.getTime())) continue;
+    const hr = dt.getHours();
+    if (hr >= 0 && hr < bucketCount) {
+      buckets[hr] = (buckets[hr] ?? 0) + Math.max(0, entry.amount_pesos || 0);
+    }
+  }
+
+  // Return last 12 buckets (or all if fewer) so the sparkline stays readable
+  return buckets.length > 12 ? buckets.slice(buckets.length - 12) : buckets;
 }

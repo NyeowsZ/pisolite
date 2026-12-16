@@ -9,22 +9,23 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Redirect, useRouter } from "expo-router";
+import { Redirect } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SafeAreaView } from "react-native-safe-area-context";
 import type { CustomerAccountDto, RatePreset } from "@pisolite/shared";
-import { KeyboardAwareModalContainer } from "../components/keyboard-surfaces";
-import { ownerApi } from "../lib/api-client";
-import { useAuth } from "../lib/auth-context";
+import { AppHeader } from "../../components/layout/AppHeader";
+import { AnimatedPressable } from "../../components/common/AnimatedPressable";
+import { KeyboardAwareModalContainer } from "../../components/keyboard-surfaces";
+import { ownerApi } from "../../lib/api-client";
+import { useAuth } from "../../lib/auth-context";
 import {
   filterCustomerAccounts,
   formatBalanceMinutes,
   validateNewAccountInput,
   validateTopupInput,
   type AccountStatusFilter,
-} from "../lib/owner-screens-utils";
-import { formatPeso } from "../lib/pc-dashboard-utils";
-import { ownerQueryKeys } from "../lib/query-keys";
+} from "../../lib/owner-screens-utils";
+import { formatPeso } from "../../lib/pc-dashboard-utils";
+import { ownerQueryKeys } from "../../lib/query-keys";
 
 const STATUS_FILTERS: ReadonlyArray<{ key: AccountStatusFilter; label: string }> = [
   { key: "all", label: "All" },
@@ -33,7 +34,6 @@ const STATUS_FILTERS: ReadonlyArray<{ key: AccountStatusFilter; label: string }>
 ];
 
 export default function CustomersScreen() {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const { status, shop } = useAuth();
   const isAuthenticated = status === "authenticated";
@@ -214,42 +214,31 @@ export default function CustomersScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={["top", "left", "right"]}>
-      {/* Header */}
-      <View className="flex-row items-center justify-between border-b border-border bg-surface px-4 py-3">
-        <View className="flex-row items-center gap-3">
-          <Pressable
-            onPress={() => router.back()}
-            className="min-h-[40px] items-center justify-center rounded-input border border-border bg-background px-3"
+    <View className="flex-1 bg-background">
+      <AppHeader
+        title="Members"
+        subtitle={`${accountsQuery.data?.accounts.length ?? 0} total members`}
+        showLogo
+        rightElement={
+          <AnimatedPressable
+            onPress={() => {
+              setCreateError(null);
+              setCreateVisible(true);
+            }}
+            className="min-h-[36px] items-center justify-center rounded-input bg-primary px-3.5 py-1.5"
           >
-            <Text className="text-xs font-semibold text-foreground">Back</Text>
-          </Pressable>
-          <View>
-            <Text className="text-lg font-bold tracking-tight text-foreground">
-              Customer Accounts
+            <Text className="text-xs font-semibold text-primary-foreground">
+              + New
             </Text>
-            <Text className="text-xs text-muted-foreground font-mono tabular-nums">
-              {accountsQuery.data?.accounts.length ?? 0} total members
-            </Text>
-          </View>
-        </View>
-
-        <Pressable
-          onPress={() => {
-            setCreateError(null);
-            setCreateVisible(true);
-          }}
-          className="min-h-[40px] items-center justify-center rounded-input bg-primary px-3.5"
-        >
-          <Text className="text-xs font-semibold text-primary-foreground">
-            + New
-          </Text>
-        </Pressable>
-      </View>
+          </AnimatedPressable>
+        }
+      />
 
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-4 pt-4 pb-8"
+        contentContainerClassName="px-4 pt-4"
+        contentContainerStyle={{ paddingBottom: 112 }}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -664,6 +653,6 @@ export default function CustomersScreen() {
           </Pressable>
         </View>
       </KeyboardAwareModalContainer>
-    </SafeAreaView>
+    </View>
   );
 }

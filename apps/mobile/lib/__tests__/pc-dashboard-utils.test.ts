@@ -4,14 +4,19 @@ import type { PcDto, RatePreset } from "@pisolite/shared";
 import {
   DEFAULT_DASHBOARD_RATE_PRESETS,
   aggregateDashboardKpis,
+  buildHourlySalesSparkline,
   classifyPcStatus,
+  computePcStatusCounts,
   computeWallClockRemainingSeconds,
+  filterPcsByStatus,
   formatPeso,
   formatRemainingTime,
   getRealtimeBadgeInfo,
   getSessionDisplayLabel,
   getStartOfTodayIso,
+  matchesPcStatusFilter,
   resolveRatePresets,
+  sortPcsForGrid,
   validateGrantInput,
 } from "../pc-dashboard-utils";
 
@@ -265,6 +270,136 @@ describe("pc-dashboard-utils", () => {
       assert.equal(parsed.getHours(), 0);
       assert.equal(parsed.getMinutes(), 0);
       assert.equal(parsed.getSeconds(), 0);
+    });
+  });
+
+  describe("PC status filtering & counts", () => {
+    const maintenancePc = makePc({
+      id: "pc-4",
+      status: "locked",
+      is_maintenance: true,
+    });
+    const fleet: PcDto[] = [
+      makePc({
+        id: "pc-1",
+        status: "in_use",
+        active_session: {
+          id: "s1",
+          type: "guest",
+          status: "active",
+          remaining_seconds: 1200,
+        },
+      }),
+      makePc({ id: "pc-2", status: "locked", is_maintenance: false }),
+      makePc({
+        id: "pc-3",
+        status: "paused",
+        active_session: {
+          id: "s2",
+          type: "guest",
+          status: "paused",
+          remaining_seconds: 600,
+        },
+      }),
+      maintenancePc,
+      makePc({ id: "pc-5", status: "offline" }),
+    ];
+
+    it("computes accurate counts for every status filter", () => {
+      assert.deepEqual(computePcStatusCounts(fleet), {
+        all: 5,
+        in_use: 1,
+        locked: 1,
+        paused: 1,
+        maintenance: 1,
+        offline: 1,
+      });
+    });
+
+    it("filters PCs accurately by each status pill", () => {
+      assert.equal(filterPcsByStatus(fleet, "all").length, 5);
+      assert.deepEqual(
+        filterPcsByStatus(fleet, "in_use").map((p) => p.id),
+        ["pc-1"],
+      );
+      assert.deepEqual(
+        filterPcsByStatus(fleet, "locked").map((p) => p.id),
+        ["pc-2"],
+      );
+      assert.deepEqual(
+        filterPcsByStatus(fleet, "paused").map((p) => p.id),
+        ["pc-3"],
+      );
+      assert.deepEqual(
+        filterPcsByStatus(fleet, "maintenance").map((p) => p.id),
+        ["pc-4"],
+      );
+      assert.deepEqual(
+        filterPcsByStatus(fleet, "offline").map((p) => p.id),
+        ["pc-5"],
+      );
+    });
+
+    it("excludes maintenance PCs from locked and paused sessions from in_use", () => {
+      assert.equal(matchesPcStatusFilter(maintenancePc, "locked"), false);
+      assert.equal(matchesPcStatusFilter(maintenancePc, "maintenance"), true);
+      const pausedInUse = makePc({
+        id: "pc-6",
+        status: "in_use",
+        active_session: {
+          id: "s3",
+          type: "member",
+          status: "paused",
+          remaining_seconds: 300,
+        },
+      });
+      assert.equal(matchesPcStatusFilter(pausedInUse, "in_use"), false);
+      assert.equal(matchesPcStatusFilter(pausedInUse, "paused"), true);
+    });
+
+    it("sorts PCs by priority (low-time -> active -> paused -> ready -> maintenance -> offline)", () => {
+      const lowTimePc = makePc({
+        id: "pc-low",
+        label: "PC-09",
+        keypad_number: 9,
+        status: "in_use",
+        active_session: {
+          id: "s-low",
+          type: "guest",
+          status: "active",
+          remaining_seconds: 45,
+        },
+      });
+      const shuffled = [fleet[4]!, fleet[3]!, fleet[1]!, fleet[2]!, fleet[0]!, lowTimePc];
+      const sorted = sortPcsForGrid(shuffled);
+      assert.deepEqual(
+        sorted.map((p) => p.id),
+        ["pc-low", "pc-1", "pc-3", "pc-2", "pc-4", "pc-5"],
+      );
+    });
+
+    it("builds hourly sales sparkline buckets", () => {
+      const now = new Date(2026, 11, 17, 10, 30, 0);
+      const buckets = buildHourlySalesSparkline(
+        [
+          {
+            amount_pesos: 20,
+            created_at: new Date(2026, 11, 17, 8, 15, 0).toISOString(),
+          },
+          {
+            amount_pesos: 50,
+            created_at: new Date(2026, 11, 17, 8, 45, 0).toISOString(),
+          },
+          {
+            amount_pesos: 30,
+            created_at: new Date(2026, 11, 17, 10, 5, 0).toISOString(),
+          },
+        ],
+        now,
+      );
+      assert.equal(buckets.length, 11);
+      assert.equal(buckets[8], 70);
+      assert.equal(buckets[10], 30);
     });
   });
 });
