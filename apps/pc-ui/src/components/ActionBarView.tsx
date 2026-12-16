@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   CheckCircle2,
@@ -21,6 +21,7 @@ import {
   type IPCConfig,
   type PCMode,
 } from "../lib/ipc";
+import type { OfflineMethod } from "../types/agent";
 
 interface ActionBarViewProps {
   cfg: IPCConfig | null;
@@ -86,8 +87,104 @@ export function ActionBarView({
   const [retryingSelfTest, setRetryingSelfTest] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const [uninstallDone, setUninstallDone] = useState<string[] | null>(null);
+  const [uninstallDone, setUninstallDone] = useState(false);
   const [uninstalling, setUninstalling] = useState(false);
+  const [uninstallPreflightLoading, setUninstallPreflightLoading] = useState(false);
+  const [uninstallIsPaired, setUninstallIsPaired] = useState(true);
+  const [deepFreezeTool, setDeepFreezeTool] = useState<string | null>(null);
+  const [confirmThawed, setConfirmThawed] = useState(false);
+  const [uninstallMethod, setUninstallMethod] = useState<OfflineMethod>("totp");
+  const [uninstallCode, setUninstallCode] = useState("");
+  const [uninstallChallenge, setUninstallChallenge] = useState<string | null>(null);
+  const [uninstallError, setUninstallError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showUninstall || !cfg || cfg.port === 0) return;
+    let cancelled = false;
+    setUninstallPreflightLoading(true);
+    setUninstallError(null);
+    setUninstallCode("");
+    setUninstallChallenge(null);
+    setConfirmThawed(false);
+    setUninstallDone(false);
+    ipcFetch(cfg, "/ipc/uninstall/preflight")
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok) {
+          setUninstallIsPaired(res.is_paired !== false);
+          if (res.deep_freeze_detected) {
+            setDeepFreezeTool(String(res.freeze_tool_name ?? "Deep Freeze"));
+          } else {
+            setDeepFreezeTool(null);
+          }
+        } else {
+          setUninstallError(
+            formatErrorMessage(res.message, res.code, "Unable to run uninstall preflight."),
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setUninstallError("Unable to reach local agent.");
+      })
+      .finally(() => {
+        if (!cancelled) setUninstallPreflightLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showUninstall, cfg]);
+
+  const handleRequestUninstallChallenge = async () => {
+    if (!cfg || cfg.port === 0) return;
+    setUninstallError(null);
+    try {
+      const res = await ipcFetch(cfg, "/ipc/offline/challenge");
+      if (res.ok && typeof res.challenge_code === "string") {
+        setUninstallChallenge(res.challenge_code);
+        setUninstallMethod("challenge");
+      } else {
+        setUninstallError(formatErrorMessage(res.message, res.code, "Failed to issue challenge."));
+      }
+    } catch {
+      setUninstallError("Unable to reach local agent.");
+    }
+  };
+
+  const handleExecuteUninstall = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cfg || cfg.port === 0 || uninstalling) return;
+    if (deepFreezeTool && !confirmThawed) {
+      setUninstallError(`Confirm ${deepFreezeTool} is THAWED before uninstalling.`);
+      return;
+    }
+    if (uninstallIsPaired && !uninstallCode.trim()) {
+      setUninstallError("Owner verification code is required.");
+      return;
+    }
+    setUninstalling(true);
+    setUninstallError(null);
+    try {
+      const res = await ipcFetch(cfg, "/ipc/uninstall/execute", {
+        body: {
+          method: uninstallMethod,
+          code: uninstallCode.trim(),
+          challenge_code: uninstallChallenge ?? undefined,
+          confirm_thawed: confirmThawed,
+        },
+      });
+      if (!res.ok) {
+        setUninstallError(
+          formatErrorMessage(res.message, res.code, "Verification failed. Uninstall denied."),
+        );
+      } else {
+        setUninstallDone(true);
+      }
+    } catch {
+      setUninstallError("Unable to reach local agent.");
+    } finally {
+      setUninstalling(false);
+    }
+  };
 
   const statusBadge = getStatusBadge(mode, lowTimeAlert);
   const memberUsername = String(data.member_username ?? "Member");
@@ -178,7 +275,7 @@ export function ActionBarView({
   };
 
   return (
-    <aside className="h-screen w-full bg-bg-surface border-l border-white/10 flex flex-col justify-between select-none overflow-hidden">
+    <aside className="h-screen w-full bg-bg-surface flex flex-col justify-between select-none overflow-hidden">
       {/* Top Header */}
       <div className="px-5 pt-5 pb-4 border-b border-white/10 flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -458,12 +555,15 @@ export function ActionBarView({
         </div>
       )}
 
-      {/* Uninstall Overlay */}
+      {/* Uninstall Overlay (Owner-Verified via TOTP / Challenge / Recovery) */}
       {showUninstall && (
         <div className="fixed inset-0 bg-bg-base/85 flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="w-full rounded-2xl border border-white/10 bg-bg-surface p-4 space-y-3.5 animate-scale-in">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-text-primary">Uninstall PisoLite</h3>
+              <h3 className="text-sm font-semibold text-text-primary flex items-center gap-1.5">
+                <Trash2 className="w-4 h-4 text-status-danger" />
+                Uninstall PisoLite
+              </h3>
               {!uninstallDone && (
                 <button
                   type="button"
@@ -474,9 +574,13 @@ export function ActionBarView({
                 </button>
               )}
             </div>
+
             {uninstallDone ? (
-              <>
-                <p className="text-xs text-status-active">Uninstall complete.</p>
+              <div className="space-y-3">
+                <div className="rounded-xl bg-status-active/15 px-3 py-2.5 flex items-center gap-2 text-xs font-medium text-status-active">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Owner verified. Uninstall ready to finalize.</span>
+                </div>
                 <button
                   type="button"
                   disabled={uninstalling}
@@ -485,29 +589,121 @@ export function ActionBarView({
                 >
                   Finish &amp; Close
                 </button>
-              </>
+              </div>
+            ) : uninstallPreflightLoading ? (
+              <div className="py-6 flex flex-col items-center justify-center gap-2 text-xs text-text-secondary">
+                <Loader2 className="w-5 h-5 animate-spin text-brand-primary" />
+                <span>Checking system state...</span>
+              </div>
             ) : (
-              <>
-                <p className="text-xs text-text-secondary leading-relaxed">
-                  Ensure Deep Freeze is THAWED before uninstalling.
-                </p>
-                <div className="space-y-2">
+              <form onSubmit={handleExecuteUninstall} autoComplete="off" className="space-y-3">
+                {deepFreezeTool && (
+                  <label className="flex items-start gap-2 rounded-xl border border-white/10 bg-status-warning/10 p-2.5 text-xs text-status-warning cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={confirmThawed}
+                      onChange={(e) => setConfirmThawed(e.target.checked)}
+                      className="mt-0.5 accent-brand-primary"
+                    />
+                    <span className="leading-snug">
+                      I confirm <strong>{deepFreezeTool}</strong> is THAWED before uninstalling.
+                    </span>
+                  </label>
+                )}
+
+                {uninstallIsPaired && (
+                  <>
+                    <div className="flex gap-1 rounded-lg bg-bg-base p-1 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setUninstallMethod("totp")}
+                        className={`flex-1 py-1.5 rounded-md cursor-pointer transition-colors ${
+                          uninstallMethod === "totp"
+                            ? "bg-bg-subtle text-text-primary font-semibold"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        TOTP
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRequestUninstallChallenge}
+                        className={`flex-1 py-1.5 rounded-md cursor-pointer transition-colors ${
+                          uninstallMethod === "challenge"
+                            ? "bg-bg-subtle text-text-primary font-semibold"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        Challenge
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setUninstallMethod("recovery")}
+                        className={`flex-1 py-1.5 rounded-md cursor-pointer transition-colors ${
+                          uninstallMethod === "recovery"
+                            ? "bg-bg-subtle text-text-primary font-semibold"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        Recovery
+                      </button>
+                    </div>
+
+                    {uninstallMethod === "challenge" && uninstallChallenge && (
+                      <div className="rounded-xl bg-bg-base border border-white/10 p-2.5 text-center">
+                        <div className="text-[10px] uppercase tracking-wider text-text-secondary">
+                          Challenge Code
+                        </div>
+                        <div className="font-mono tabular-nums text-xl font-bold tracking-widest text-brand-primary mt-0.5">
+                          {uninstallChallenge}
+                        </div>
+                      </div>
+                    )}
+
+                    <input
+                      type={uninstallMethod === "recovery" ? "password" : "text"}
+                      inputMode={uninstallMethod === "recovery" ? "text" : "numeric"}
+                      autoComplete="new-password"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      placeholder={
+                        uninstallMethod === "recovery"
+                          ? "Recovery Password"
+                          : "Enter 6-digit code"
+                      }
+                      value={uninstallCode}
+                      onChange={(e) => setUninstallCode(e.target.value)}
+                      className="w-full rounded-xl border border-white/10 bg-bg-base px-3 py-2 text-sm font-mono tabular-nums text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-primary transition-colors"
+                    />
+                  </>
+                )}
+
+                {uninstallError && <p className="text-xs text-status-danger">{uninstallError}</p>}
+
+                <div className="flex gap-2 pt-0.5">
                   <button
                     type="button"
-                    onClick={() => setUninstallDone(["Policies restored", "Service removed"])}
-                    className="w-full py-2.5 rounded-xl bg-status-danger hover:bg-status-danger/90 text-text-primary text-xs font-semibold transition-colors cursor-pointer"
-                  >
-                    Confirm Uninstall
-                  </button>
-                  <button
-                    type="button"
+                    disabled={uninstalling}
                     onClick={() => setShowUninstall(false)}
-                    className="w-full py-2.5 rounded-xl bg-bg-subtle hover:bg-border-subtle text-text-secondary text-xs font-semibold transition-colors cursor-pointer"
+                    className="flex-1 py-2.5 rounded-xl bg-bg-subtle hover:bg-border-subtle text-text-secondary text-xs font-semibold transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
+                  <button
+                    type="submit"
+                    disabled={
+                      uninstalling ||
+                      (Boolean(deepFreezeTool) && !confirmThawed) ||
+                      (uninstallIsPaired && !uninstallCode.trim())
+                    }
+                    className="flex-1 py-2.5 rounded-xl bg-status-danger hover:bg-status-danger/90 disabled:opacity-50 text-text-primary text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    {uninstalling && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    {uninstalling ? "Verifying..." : "Verify & Uninstall"}
+                  </button>
                 </div>
-              </>
+              </form>
             )}
           </div>
         </div>
