@@ -560,7 +560,7 @@
           el.className = info.freeMb < info.requiredMb
             ? 'text-[11px] font-mono tabular-nums text-destructive pt-0.5'
             : 'text-[11px] font-mono tabular-nums text-muted-foreground pt-0.5';
-          el.textContent = `Space required: ~${info.requiredMb} MB · Available on ${info.drive}: ${formatSpace(info.freeMb)}`;
+          el.textContent = `Space required: ~${info.requiredMb} MB · Available (${info.drive}): ${formatSpace(info.freeMb)}`;
         } else {
           el.className = 'text-[11px] font-mono tabular-nums text-muted-foreground pt-0.5';
           el.textContent = `Space required: ~${info ? info.requiredMb : 100} MB`;
