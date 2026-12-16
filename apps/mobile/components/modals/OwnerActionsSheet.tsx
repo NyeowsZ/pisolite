@@ -6,21 +6,15 @@ import {
   ArrowRightOnRectangleIcon,
   BeakerIcon,
   Cog6ToothIcon,
-  KeyIcon,
-  QrCodeIcon,
   SignalIcon,
-  XMarkIcon,
 } from "react-native-heroicons/outline";
 import { AnimatedPressable } from "../common/AnimatedPressable";
 
 export interface OwnerActionsSheetProps {
   visible: boolean;
-  pendingGrantsCount: number;
   isRealtimeLive: boolean;
   mockPreviewEnabled: boolean;
   onClose: () => void;
-  onAddPc: () => void;
-  onOpenOfflineCodes: () => void;
   onOpenSettings: () => void;
   onRefresh: () => void;
   onReconnectRealtime: () => void;
@@ -32,8 +26,7 @@ interface ActionRowProps {
   icon: ReactNode;
   title: string;
   subtitle: string;
-  badgeText?: string;
-  tone?: "default" | "primary" | "destructive";
+  tone?: "default" | "destructive";
   onPress: () => void;
 }
 
@@ -41,64 +34,32 @@ function ActionRow({
   icon,
   title,
   subtitle,
-  badgeText,
   tone = "default",
   onPress,
 }: ActionRowProps) {
-  const containerClass =
-    tone === "primary"
-      ? "border-primary bg-primary"
-      : "border-border bg-background";
-  const iconBoxClass =
-    tone === "primary" ? "bg-primary-foreground/15" : "bg-surface";
   const titleClass =
-    tone === "primary"
-      ? "text-primary-foreground"
-      : tone === "destructive"
-        ? "text-destructive"
-        : "text-foreground";
-  const subtitleClass =
-    tone === "primary"
-      ? "text-primary-foreground/80"
-      : "text-muted-foreground";
+    tone === "destructive" ? "text-destructive" : "text-foreground";
 
   return (
     <AnimatedPressable
       onPress={onPress}
       accessibilityRole="button"
-      className={`min-h-[56px] flex-row items-center justify-between gap-3 rounded-input border px-3.5 py-3 ${containerClass}`}
+      className="min-h-[54px] flex-row items-center gap-3 rounded-input border border-border bg-background px-3.5 py-3"
     >
-      <View className="flex-1 flex-row items-center gap-3">
-        <View
-          className={`h-9 w-9 items-center justify-center rounded-input ${iconBoxClass}`}
-        >
-          {icon}
-        </View>
-        <View className="flex-1">
-          <Text className={`text-sm font-semibold ${titleClass}`}>{title}</Text>
-          <Text className={`mt-0.5 text-xs ${subtitleClass}`}>{subtitle}</Text>
-        </View>
+      {icon}
+      <View className="flex-1">
+        <Text className={`text-sm font-semibold ${titleClass}`}>{title}</Text>
+        <Text className="mt-0.5 text-xs text-muted-foreground">{subtitle}</Text>
       </View>
-
-      {badgeText ? (
-        <View className="rounded-full bg-surface px-2 py-0.5">
-          <Text className="text-xs font-bold font-mono tabular-nums text-foreground">
-            {badgeText}
-          </Text>
-        </View>
-      ) : null}
     </AnimatedPressable>
   );
 }
 
 export function OwnerActionsSheet({
   visible,
-  pendingGrantsCount,
   isRealtimeLive,
   mockPreviewEnabled,
   onClose,
-  onAddPc,
-  onOpenOfflineCodes,
   onOpenSettings,
   onRefresh,
   onReconnectRealtime,
@@ -123,46 +84,19 @@ export function OwnerActionsSheet({
         <Pressable className="flex-1" onPress={onClose} />
 
         <View
-          className="rounded-t-[24px] border-t border-border bg-surface px-5 pt-4"
+          className="rounded-t-[24px] border-t border-border bg-surface px-5 pt-5"
           style={{ paddingBottom: Math.max(insets.bottom + 16, 24) }}
         >
-          <View className="mb-4 flex-row items-center justify-between">
-            <View>
-              <Text className="text-lg font-bold tracking-tight text-foreground">
-                Quick Actions
-              </Text>
-              <Text className="mt-0.5 text-xs text-muted-foreground">
-                Shop tools, pairing, and session utilities
-              </Text>
-            </View>
-            <AnimatedPressable
-              onPress={onClose}
-              accessibilityLabel="Close actions"
-              className="h-9 w-9 items-center justify-center rounded-full bg-muted"
-            >
-              <XMarkIcon size={18} color="#52525B" />
-            </AnimatedPressable>
+          <View className="mb-4">
+            <Text className="text-lg font-bold tracking-tight text-foreground">
+              Shop Menu &amp; Tools
+            </Text>
+            <Text className="mt-0.5 text-xs text-muted-foreground">
+              Settings, diagnostics, and session controls
+            </Text>
           </View>
 
           <View className="gap-2.5">
-            <ActionRow
-              icon={<QrCodeIcon size={20} color="#FFFFFF" />}
-              title="Add / Pair PC"
-              subtitle="Scan QR code or enter pairing code for a new PC"
-              tone="primary"
-              onPress={() => runAndClose(onAddPc)}
-            />
-
-            <ActionRow
-              icon={<KeyIcon size={20} color="#7C3AED" />}
-              title="Offline Code Generator"
-              subtitle="Generate 6-digit TOTP or Challenge-Response unlock codes"
-              badgeText={
-                pendingGrantsCount > 0 ? String(pendingGrantsCount) : undefined
-              }
-              onPress={() => runAndClose(onOpenOfflineCodes)}
-            />
-
             <ActionRow
               icon={<Cog6ToothIcon size={20} color="#52525B" />}
               title="Shop Settings"
@@ -194,7 +128,7 @@ export function OwnerActionsSheet({
               subtitle={
                 mockPreviewEnabled
                   ? "Return to your live shop PCs"
-                  : "Populate Home with 8 sample PCs across all states"
+                  : "Populate Home with sample PCs across all states"
               }
               onPress={() => runAndClose(onToggleMockPreview)}
             />
@@ -207,6 +141,18 @@ export function OwnerActionsSheet({
               onPress={() => runAndClose(onSignOut)}
             />
           </View>
+
+          {/* Bottom Cancel / Return Button */}
+          <AnimatedPressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
+            className="mt-4 min-h-[44px] items-center justify-center rounded-input bg-muted px-4 py-3"
+          >
+            <Text className="text-sm font-semibold text-foreground">
+              Cancel
+            </Text>
+          </AnimatedPressable>
         </View>
       </View>
     </Modal>

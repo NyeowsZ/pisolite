@@ -11,6 +11,10 @@ import {
   toggleMockPreview,
   useMockPreviewEnabled,
 } from "../../lib/mock-preview-store";
+import {
+  closeOwnerMenu,
+  useOwnerMenuOpen,
+} from "../../lib/owner-menu-store";
 import { useOwnerRealtime } from "../../lib/use-owner-realtime";
 
 function routeNameToTab(routeName: string): OwnerNavTab {
@@ -31,7 +35,7 @@ export default function OwnerTabsLayout() {
   const { status, token, logout } = useAuth();
   const isAuthenticated = status === "authenticated";
 
-  const [actionsSheetOpen, setActionsSheetOpen] = useState(false);
+  const menuOpen = useOwnerMenuOpen();
   const [pendingGrantsCount, setPendingGrantsCount] = useState(0);
   const mockPreviewEnabled = useMockPreviewEnabled();
 
@@ -79,13 +83,15 @@ export default function OwnerTabsLayout() {
           return (
             <BottomNav
               activeTab={activeTab}
-              onPressFab={() => setActionsSheetOpen(true)}
               fabBadgeCount={pendingGrantsCount}
               onSelectTab={(tab) => {
                 if (activeTab !== tab) {
                   router.navigate(tabToHref(tab));
                 }
               }}
+              onAddPc={() => router.push("/add-pc" as Href)}
+              onOpenOfflineCodes={() => router.push("/offline" as Href)}
+              onNewMember={() => router.navigate("/customers" as Href)}
             />
           );
         }}
@@ -96,13 +102,10 @@ export default function OwnerTabsLayout() {
       </Tabs>
 
       <OwnerActionsSheet
-        visible={actionsSheetOpen}
-        pendingGrantsCount={pendingGrantsCount}
+        visible={menuOpen}
         isRealtimeLive={realtime.isRealtimeSubscribed}
         mockPreviewEnabled={mockPreviewEnabled}
-        onClose={() => setActionsSheetOpen(false)}
-        onAddPc={() => router.push("/add-pc" as Href)}
-        onOpenOfflineCodes={() => router.push("/offline" as Href)}
+        onClose={closeOwnerMenu}
         onOpenSettings={() => router.push("/settings" as Href)}
         onRefresh={handleGlobalRefresh}
         onReconnectRealtime={() => realtime.reconnect()}

@@ -10,6 +10,7 @@ import {
 import { Redirect, useRouter, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { QuestionMarkCircleIcon } from "react-native-heroicons/outline";
 import type { PcDto } from "@pisolite/shared";
 import { PcCard } from "../pc-card";
 import { PcControlSheet } from "../pc-control-sheet";
@@ -31,6 +32,7 @@ import {
   setMockPreviewEnabled,
   useMockPreviewEnabled,
 } from "../../lib/mock-preview-store";
+import { openOwnerMenu } from "../../lib/owner-menu-store";
 import { offlineGrantQueue } from "../../lib/offline-store";
 import {
   aggregateDashboardKpis,
@@ -46,18 +48,6 @@ import {
   resolveAdaptiveRefetchInterval,
   useOwnerRealtime,
 } from "../../lib/use-owner-realtime";
-
-const REALTIME_BG_CLASS = {
-  success: "bg-success/15",
-  warning: "bg-warning/15",
-  destructive: "bg-muted",
-} as const;
-
-const REALTIME_TEXT_CLASS = {
-  success: "text-success",
-  warning: "text-warning",
-  destructive: "text-muted-foreground",
-} as const;
 
 export function HomeScreen() {
   const router = useRouter();
@@ -231,26 +221,19 @@ export function HomeScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      {/* Category 1: Header & Connection Status */}
+      {/* Category 1: Header & Menu Trigger */}
       <AppHeader
         title={shop?.name ?? "PisoLite Owner"}
-        subtitle="Live PC Dashboard"
+        subtitle={`Live PC Dashboard · ${realtimeBadge.label}`}
         showLogo
         rightElement={
           <AnimatedPressable
-            onPress={() => {
-              if (!realtime.isRealtimeSubscribed) {
-                realtime.reconnect();
-              }
-            }}
-            className={`rounded-full px-3 py-1 ${REALTIME_BG_CLASS[realtimeBadge.tone]}`}
-            accessibilityLabel={`Connection status: ${realtimeBadge.label}`}
+            onPress={openOwnerMenu}
+            accessibilityRole="button"
+            accessibilityLabel="Open shop menu and tools"
+            className="h-9 w-9 items-center justify-center rounded-full"
           >
-            <Text
-              className={`text-xs font-semibold ${REALTIME_TEXT_CLASS[realtimeBadge.tone]}`}
-            >
-              {realtimeBadge.label}
-            </Text>
+            <QuestionMarkCircleIcon size={24} color="#52525B" strokeWidth={1.8} />
           </AnimatedPressable>
         }
       />
