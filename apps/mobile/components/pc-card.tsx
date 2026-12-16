@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import {
   ComputerDesktopIcon,
+  SignalSlashIcon,
   WrenchScrewdriverIcon,
 } from "react-native-heroicons/outline";
 import type { PcDto } from "@pisolite/shared";
@@ -80,6 +81,12 @@ export const PcCard: React.FC<PcCardProps> = ({
         <View className="flex-row items-center gap-2">
           {isMaintenance ? (
             <WrenchScrewdriverIcon
+              size={22}
+              color={ICON_COLOR[statusTone]}
+              strokeWidth={1.9}
+            />
+          ) : isOffline ? (
+            <SignalSlashIcon
               size={22}
               color={ICON_COLOR[statusTone]}
               strokeWidth={1.9}
