@@ -47,11 +47,6 @@
             </div>
           </nav>
         </div>
-
-        <!-- Sidebar Footer Meta -->
-        <div id="sidebarFooter" class="hidden pt-4 border-t border-border">
-          <span id="previewBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-info/10 text-info">Preview Mode</span>
-        </div>
       </aside>
 
       <!-- Right Content Pane -->
@@ -210,62 +205,12 @@
       installDone: false,
       installOK: false,
       report: null,
-      preview: false,
       defaultApiUrl: 'http://localhost:3000',
       apiChecking: false,
       apiHealthOK: true,
     };
 
-    const hasBridge = () => typeof window.setupRunPreFlight === 'function';
     const $ = (id) => document.getElementById(id);
-
-    const mockBridge = {
-      async getMeta() {
-        return {
-          apiBaseUrl: 'https://shop.pisolite.app',
-          defaultInstallDir: 'C:\\Program Files\\PisoLite',
-          preview: true,
-          iconDataUri: '',
-        };
-      },
-      async runPreFlight() {
-        await new Promise((r) => setTimeout(r, 300));
-        return {
-          checks: [
-            { name: 'OS & Architecture', status: 'PASS', message: 'Windows 64-bit (amd64)' },
-            { name: 'Administrator Privileges', status: 'PASS', message: 'Running elevated as Administrator (preview)' },
-            { name: 'Installer Payload', status: 'PASS', message: 'Embedded pisolite-agent.exe and pisolite-ui.exe verified (preview)' },
-            { name: 'Disk Space', status: 'PASS', message: '42,150 MB free on target drive' },
-            { name: 'Edge WebView2 Runtime', status: 'PASS', message: 'Installed' },
-            { name: 'Disk Freeze Software', status: 'WARN', message: 'Deep Freeze detected — ensure this PC is THAWED before installing' },
-            { name: 'Existing Service', status: 'PASS', message: 'Clean install (no existing PisoLite service)' },
-            { name: 'Cloud API Connectivity', status: 'PASS', message: 'Reachable (https://shop.pisolite.app)' },
-          ],
-          hasBlockingFailures: false,
-          freezeDetected: true,
-          freezeToolName: 'Deep Freeze',
-          webView2Ok: true,
-          existingSvc: false,
-        };
-      },
-      async browseFolder() { return 'C:\\Program Files\\PisoLite'; },
-      async startInstall(opts) {
-        const steps = [
-          [15, '[1/5] Stopping any running PisoLite service or processes...'],
-          [35, '[2/5] Edge WebView2 Runtime already installed — skipping.'],
-          [60, `[3/5] Extracting binaries to ${opts.installDir}...`],
-          [80, '[4/5] Registering PisoLite Windows Service & Apps/Features entry...'],
-          [95, '[5/5] Starting PisoLite Windows Service...'],
-          [100, 'PisoLite installation completed successfully! (preview)'],
-        ];
-        for (const [pct, msg] of steps) {
-          await new Promise((r) => setTimeout(r, 400));
-          window.__onInstallProgress(pct, msg);
-        }
-        window.__onInstallDone(true);
-      },
-      async closeWindow() { window.close(); },
-    };
 
     function statusIcon(status) {
       if (status === 'PASS') {
@@ -360,7 +305,7 @@
       try {
         const apiUrl = $('editApiUrl').value.trim();
         const installDir = $('editDir').value.trim();
-        const rep = hasBridge() ? await window.setupRunPreFlight(apiUrl, installDir) : await mockBridge.runPreFlight(apiUrl, installDir);
+        const rep = await window.setupRunPreFlight(apiUrl, installDir);
         state.report = rep;
         renderChecks(rep);
       } catch (err) {
@@ -446,8 +391,7 @@
       };
 
       try {
-        if (hasBridge()) await window.setupStartInstall(opts);
-        else await mockBridge.startInstall(opts);
+        await window.setupStartInstall(opts);
       } catch (err) {
         window.__onInstallProgress(0, 'ERROR: ' + String(err));
         window.__onInstallDone(false);
@@ -496,9 +440,7 @@
       }
 
       try {
-        const res = typeof window.setupCheckAPIHealth === 'function'
-          ? await window.setupCheckAPIHealth(target)
-          : { ok: true, message: 'PisoLite server verified (200 OK).' };
+        const res = await window.setupCheckAPIHealth(target);
         if (normalizeUrl($('editApiUrl').value) !== target) return;
         state.apiHealthOK = !!res.ok;
         if (res.ok && silent && !custom) {
@@ -554,10 +496,6 @@
     async function refreshDiskSpace() {
       const dir = $('editDir').value.trim();
       const el = $('diskSpaceInfo');
-      if (typeof window.setupGetDiskSpace !== 'function') {
-        el.textContent = 'Space required: ~100 MB · Available: 41.2 GB';
-        return;
-      }
       try {
         const info = await window.setupGetDiskSpace(dir);
         if (info && info.ok) {
@@ -575,7 +513,7 @@
     }
 
     $('btnBrowse').addEventListener('click', async () => {
-      const selected = hasBridge() ? await window.setupBrowseFolder() : await mockBridge.browseFolder();
+      const selected = await window.setupBrowseFolder();
       if (selected) {
         $('editDir').value = selected;
         await refreshDiskSpace();
@@ -595,23 +533,19 @@
       } else if (state.step === 1) {
         await startInstall();
       } else if (state.step === 2 && state.installDone) {
-        if (hasBridge()) await window.setupClose();
-        else await mockBridge.closeWindow();
+        await window.setupClose();
       }
     });
     $('btnCancel').addEventListener('click', async () => {
       if (state.installing) return;
-      if (hasBridge()) await window.setupClose();
-      else await mockBridge.closeWindow();
+      await window.setupClose();
     });
 
     (async function init() {
-      const meta = hasBridge() ? await window.setupGetMeta() : await mockBridge.getMeta();
-      state.preview = !!meta.preview;
+      const meta = await window.setupGetMeta();
       state.defaultApiUrl = meta.apiBaseUrl || 'http://localhost:3000';
       $('editApiUrl').value = state.defaultApiUrl;
       $('editDir').value = meta.defaultInstallDir || 'C:\\Program Files\\PisoLite';
-      if (meta.preview) $('sidebarFooter').classList.remove('hidden');
       if (meta.iconDataUri) $('brandLogo').src = meta.iconDataUri;
       else $('brandLogo').classList.add('hidden');
       showStep(0);

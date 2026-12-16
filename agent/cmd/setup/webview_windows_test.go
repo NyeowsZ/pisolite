@@ -11,21 +11,18 @@ import (
 )
 
 func TestBuildSetupMeta(t *testing.T) {
-	meta := buildSetupMeta("https://shop.pisolite.app", `C:\Program Files\PisoLite`, true, []byte{0x00, 0x00, 0x01, 0x00})
+	meta := buildSetupMeta("https://shop.pisolite.app", `C:\Program Files\PisoLite`, []byte{0x00, 0x00, 0x01, 0x00})
 	if meta.APIBaseURL != "https://shop.pisolite.app" {
 		t.Fatalf("expected apiBaseUrl, got %q", meta.APIBaseURL)
 	}
 	if meta.DefaultInstallDir != `C:\Program Files\PisoLite` {
 		t.Fatalf("expected defaultInstallDir, got %q", meta.DefaultInstallDir)
 	}
-	if !meta.Preview {
-		t.Fatalf("expected preview=true")
-	}
 	if !strings.HasPrefix(meta.IconDataURI, "data:image/x-icon;base64,") {
 		t.Fatalf("expected icon data URI, got %q", meta.IconDataURI)
 	}
 
-	emptyMeta := buildSetupMeta("http://localhost:3000", "", false, nil)
+	emptyMeta := buildSetupMeta("http://localhost:3000", "", nil)
 	if emptyMeta.IconDataURI != "" {
 		t.Fatalf("expected empty iconDataUri when iconBytes is nil, got %q", emptyMeta.IconDataURI)
 	}
@@ -55,29 +52,6 @@ func TestToPreFlightReportDTO(t *testing.T) {
 	}
 	if !dto.WebView2OK || !dto.ExistingSvc {
 		t.Fatalf("expected WebView2OK and ExistingSvc true")
-	}
-}
-
-func TestBuildPreviewPreFlightReport(t *testing.T) {
-	dto := buildPreviewPreFlightReport("https://demo.pisolite.app")
-	if dto.HasBlockingFailures {
-		t.Fatalf("preview report should not have blocking failures")
-	}
-	if len(dto.Checks) < 6 {
-		t.Fatalf("expected realistic preview checks, got %d", len(dto.Checks))
-	}
-	if !dto.FreezeDetected {
-		t.Fatalf("expected preview report to demonstrate freeze warning banner")
-	}
-	foundAPI := false
-	for _, c := range dto.Checks {
-		if strings.Contains(c.Message, "https://demo.pisolite.app") {
-			foundAPI = true
-			break
-		}
-	}
-	if !foundAPI {
-		t.Fatalf("expected preview report to include API URL")
 	}
 }
 

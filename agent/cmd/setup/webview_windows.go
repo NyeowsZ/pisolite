@@ -33,7 +33,6 @@ func renderWizardHTML() string {
 type setupMeta struct {
 	APIBaseURL        string `json:"apiBaseUrl"`
 	DefaultInstallDir string `json:"defaultInstallDir"`
-	Preview           bool   `json:"preview"`
 	IconDataURI       string `json:"iconDataUri"`
 }
 
@@ -135,7 +134,7 @@ func checkAPIHealth(apiURL string, client *http.Client) apiHealthResult {
 	}
 }
 
-func buildSetupMeta(apiURL, defaultDir string, preview bool, iconBytes []byte) setupMeta {
+func buildSetupMeta(apiURL, defaultDir string, iconBytes []byte) setupMeta {
 	uri := ""
 	if len(iconBytes) > 0 {
 		uri = "data:image/x-icon;base64," + base64.StdEncoding.EncodeToString(iconBytes)
@@ -143,7 +142,6 @@ func buildSetupMeta(apiURL, defaultDir string, preview bool, iconBytes []byte) s
 	return setupMeta{
 		APIBaseURL:        apiURL,
 		DefaultInstallDir: defaultDir,
-		Preview:           preview,
 		IconDataURI:       uri,
 	}
 }
@@ -164,26 +162,6 @@ func toPreFlightReportDTO(rep installer.PreFlightReport) preFlightReportDTO {
 		FreezeToolName:      rep.FreezeToolName,
 		WebView2OK:          rep.WebView2OK,
 		ExistingSvc:         rep.ExistingSvc,
-	}
-}
-
-func buildPreviewPreFlightReport(apiURL string) preFlightReportDTO {
-	return preFlightReportDTO{
-		Checks: []preFlightCheckDTO{
-			{Name: "OS & Architecture", Status: string(installer.CheckPass), Message: "Windows 64-bit (amd64)"},
-			{Name: "Administrator Privileges", Status: string(installer.CheckPass), Message: "Running elevated as Administrator (preview)"},
-			{Name: "Installer Payload", Status: string(installer.CheckPass), Message: "Embedded pisolite-agent.exe and pisolite-ui.exe verified (preview)"},
-			{Name: "Disk Space", Status: string(installer.CheckPass), Message: "42,150 MB free on target drive"},
-			{Name: "Edge WebView2 Runtime", Status: string(installer.CheckPass), Message: "Installed"},
-			{Name: "Disk Freeze Software", Status: string(installer.CheckWarn), Message: "Deep Freeze detected — ensure this PC is THAWED before installing"},
-			{Name: "Existing Service", Status: string(installer.CheckPass), Message: "Clean install (no existing PisoLite service)"},
-			{Name: "Cloud API Connectivity", Status: string(installer.CheckPass), Message: fmt.Sprintf("Reachable (%s)", apiURL)},
-		},
-		HasBlockingFailures: false,
-		FreezeDetected:      true,
-		FreezeToolName:      "Deep Freeze",
-		WebView2OK:          true,
-		ExistingSvc:         false,
 	}
 }
 
@@ -220,14 +198,14 @@ func browseFolderDialog(owner uintptr) string {
 	return syscall.UTF16ToString(pathBuf)
 }
 
-func runWebViewWizard(preview bool) int {
-	if !preview && !installer.IsWebView2Installed() {
+func runWebViewWizard() int {
+	if !installer.IsWebView2Installed() {
 		return runWizardGUI()
 	}
 
 	dataPath := filepath.Join(os.TempDir(), "pisolite-setup-webview2")
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
-		Debug:     preview,
+		Debug:     false,
 		AutoFocus: true,
 		DataPath:  dataPath,
 		WindowOptions: webview2.WindowOptions{
@@ -276,7 +254,7 @@ func runWebViewWizard(preview bool) int {
 	}
 
 	_ = w.Bind("setupGetMeta", func() setupMeta {
-		return buildSetupMeta(defaultAPIBaseURL, config.DefaultInstallDir, preview, embeddedIconICO)
+		return buildSetupMeta(defaultAPIBaseURL, config.DefaultInstallDir, embeddedIconICO)
 	})
 
 	_ = w.Bind("setupRunPreFlight", func(apiURL, installDir string) preFlightReportDTO {
@@ -287,10 +265,6 @@ func runWebViewWizard(preview bool) int {
 		targetDir := strings.TrimSpace(installDir)
 		if targetDir == "" {
 			targetDir = config.DefaultInstallDir
-		}
-		if preview {
-			time.Sleep(250 * time.Millisecond)
-			return buildPreviewPreFlightReport(targetAPI)
 		}
 		opts := buildPreFlightOpts(false)
 		opts.APIBaseURL = targetAPI
@@ -327,26 +301,6 @@ func runWebViewWizard(preview bool) int {
 		mu.Unlock()
 
 		go func() {
-			if preview {
-				steps := []struct {
-					pct int
-					msg string
-				}{
-					{15, "[1/5] Stopping any running PisoLite service or processes..."},
-					{35, "[2/5] Edge WebView2 Runtime already installed (or skipped)."},
-					{60, fmt.Sprintf("[3/5] Extracting binaries to %s & saving API URL (%s)...", req.InstallDir, req.APIBaseURL)},
-					{80, "[4/5] Registering PisoLite Windows Service & Apps/Features entry..."},
-					{95, "[5/5] Starting PisoLite Windows Service..."},
-					{100, "PisoLite installation completed successfully! (preview mode — no system changes made)"},
-				}
-				for _, s := range steps {
-					time.Sleep(400 * time.Millisecond)
-					pushProgress(s.pct, s.msg)
-				}
-				pushDone(true)
-				return
-			}
-
 			fail := func(msg string) {
 				pushProgress(0, msg)
 				pushDone(false)
