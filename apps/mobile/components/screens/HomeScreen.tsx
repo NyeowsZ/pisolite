@@ -233,9 +233,10 @@ export function HomeScreen() {
     <View className="flex-1 bg-background">
       {/* Category 1: Header & Menu Trigger */}
       <AppHeader
-        title={shop?.name ?? "PisoLite Owner"}
-        subtitle={`Live PC Dashboard · ${realtimeBadge.label}`}
+        title="PisoLite"
+        subtitle={shop?.name}
         showLogo
+        statusTone={realtimeBadge.tone}
         rightElement={
           <AnimatedPressable
             onPress={openOwnerMenu}

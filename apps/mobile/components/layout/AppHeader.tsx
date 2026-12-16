@@ -10,14 +10,22 @@ export interface AppHeaderProps {
   title: string;
   subtitle?: string;
   showLogo?: boolean;
+  statusTone?: "success" | "warning" | "destructive";
   onBack?: () => void;
   rightElement?: ReactNode;
 }
+
+const STATUS_DOT_BG: Record<NonNullable<AppHeaderProps["statusTone"]>, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  destructive: "bg-destructive",
+};
 
 export function AppHeader({
   title,
   subtitle,
   showLogo = false,
+  statusTone,
   onBack,
   rightElement,
 }: AppHeaderProps) {
@@ -46,13 +54,20 @@ export function AppHeader({
           ) : null}
 
           {showLogo ? (
-            <Image
-              source={APP_LOGO}
-              accessibilityLabel="PisoLite logo"
-              resizeMode="contain"
-              className="rounded-input"
-              style={{ width: 34, height: 34 }}
-            />
+            <View className="relative" style={{ width: 34, height: 34 }}>
+              <Image
+                source={APP_LOGO}
+                accessibilityLabel="PisoLite logo"
+                resizeMode="contain"
+                className="rounded-input"
+                style={{ width: 34, height: 34 }}
+              />
+              {statusTone ? (
+                <View
+                  className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface ${STATUS_DOT_BG[statusTone]}`}
+                />
+              ) : null}
+            </View>
           ) : null}
 
           <View className="flex-1">
