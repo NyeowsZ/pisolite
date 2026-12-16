@@ -13,6 +13,7 @@ import {
   type KeyboardTargetView,
   useKeyboardAwareScroll,
 } from "../keyboard-surfaces";
+import { EyeIcon, EyeSlashIcon } from "react-native-heroicons/outline";
 import { FieldError } from "./FieldError";
 
 export type FloatingInputHandle = ComponentRef<typeof TextInput>;
@@ -193,11 +194,13 @@ export function FloatingInput({
                 accessibilityLabel={
                   showPassword ? "Hide password" : "Show password"
                 }
-                className="px-1.5 py-1"
+                className="p-1.5"
               >
-                <Text className="text-xs font-semibold text-muted-foreground">
-                  {showPassword ? "Hide" : "Show"}
-                </Text>
+                {showPassword ? (
+                  <EyeSlashIcon size={18} color="#52525B" />
+                ) : (
+                  <EyeIcon size={18} color="#52525B" />
+                )}
               </TouchableOpacity>
             ) : null}
           </View>

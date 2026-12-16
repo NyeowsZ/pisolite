@@ -1,6 +1,15 @@
-import React from "react";
+import React, { type ReactNode } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  ArrowPathIcon,
+  ArrowRightOnRectangleIcon,
+  Cog6ToothIcon,
+  KeyIcon,
+  QrCodeIcon,
+  SignalIcon,
+  XMarkIcon,
+} from "react-native-heroicons/outline";
 import { AnimatedPressable } from "../common/AnimatedPressable";
 
 export interface OwnerActionsSheetProps {
@@ -17,6 +26,7 @@ export interface OwnerActionsSheetProps {
 }
 
 interface ActionRowProps {
+  icon: ReactNode;
   title: string;
   subtitle: string;
   badgeText?: string;
@@ -25,6 +35,7 @@ interface ActionRowProps {
 }
 
 function ActionRow({
+  icon,
   title,
   subtitle,
   badgeText,
@@ -35,6 +46,8 @@ function ActionRow({
     tone === "primary"
       ? "border-primary bg-primary"
       : "border-border bg-background";
+  const iconBoxClass =
+    tone === "primary" ? "bg-primary-foreground/15" : "bg-surface";
   const titleClass =
     tone === "primary"
       ? "text-primary-foreground"
@@ -50,11 +63,18 @@ function ActionRow({
     <AnimatedPressable
       onPress={onPress}
       accessibilityRole="button"
-      className={`min-h-[54px] flex-row items-center justify-between gap-3 rounded-input border px-4 py-3 ${containerClass}`}
+      className={`min-h-[56px] flex-row items-center justify-between gap-3 rounded-input border px-3.5 py-3 ${containerClass}`}
     >
-      <View className="flex-1">
-        <Text className={`text-sm font-semibold ${titleClass}`}>{title}</Text>
-        <Text className={`mt-0.5 text-xs ${subtitleClass}`}>{subtitle}</Text>
+      <View className="flex-1 flex-row items-center gap-3">
+        <View
+          className={`h-9 w-9 items-center justify-center rounded-input ${iconBoxClass}`}
+        >
+          {icon}
+        </View>
+        <View className="flex-1">
+          <Text className={`text-sm font-semibold ${titleClass}`}>{title}</Text>
+          <Text className={`mt-0.5 text-xs ${subtitleClass}`}>{subtitle}</Text>
+        </View>
       </View>
 
       {badgeText ? (
@@ -113,16 +133,15 @@ export function OwnerActionsSheet({
             <AnimatedPressable
               onPress={onClose}
               accessibilityLabel="Close actions"
-              className="min-h-[36px] items-center justify-center rounded-full bg-muted px-3.5 py-1.5"
+              className="h-9 w-9 items-center justify-center rounded-full bg-muted"
             >
-              <Text className="text-xs font-semibold text-foreground">
-                Close
-              </Text>
+              <XMarkIcon size={18} color="#52525B" />
             </AnimatedPressable>
           </View>
 
           <View className="gap-2.5">
             <ActionRow
+              icon={<QrCodeIcon size={20} color="#FFFFFF" />}
               title="Add / Pair PC"
               subtitle="Scan QR code or enter pairing code for a new PC"
               tone="primary"
@@ -130,6 +149,7 @@ export function OwnerActionsSheet({
             />
 
             <ActionRow
+              icon={<KeyIcon size={20} color="#7C3AED" />}
               title="Offline Code Generator"
               subtitle="Generate 6-digit TOTP or Challenge-Response unlock codes"
               badgeText={
@@ -139,12 +159,14 @@ export function OwnerActionsSheet({
             />
 
             <ActionRow
+              icon={<Cog6ToothIcon size={20} color="#52525B" />}
               title="Shop Settings"
               subtitle="Rate presets, shop profile, and app preferences"
               onPress={() => runAndClose(onOpenSettings)}
             />
 
             <ActionRow
+              icon={<ArrowPathIcon size={20} color="#52525B" />}
               title="Refresh Live Data"
               subtitle="Sync PCs, active timers, and today's cash sales"
               onPress={() => runAndClose(onRefresh)}
@@ -152,6 +174,7 @@ export function OwnerActionsSheet({
 
             {!isRealtimeLive ? (
               <ActionRow
+                icon={<SignalIcon size={20} color="#B45309" />}
                 title="Reconnect Live WebSocket"
                 subtitle="Restore instant realtime PC updates"
                 onPress={() => runAndClose(onReconnectRealtime)}
@@ -159,6 +182,7 @@ export function OwnerActionsSheet({
             ) : null}
 
             <ActionRow
+              icon={<ArrowRightOnRectangleIcon size={20} color="#DC2626" />}
               title="Sign Out"
               subtitle="End owner session on this device"
               tone="destructive"

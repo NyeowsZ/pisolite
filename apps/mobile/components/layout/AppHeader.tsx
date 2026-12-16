@@ -1,6 +1,7 @@
 import React, { type ReactNode } from "react";
 import { Image, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ChevronLeftIcon } from "react-native-heroicons/outline";
 import { AnimatedPressable } from "../common/AnimatedPressable";
 
 const APP_LOGO = require("../../assets/images/logo.png");
@@ -40,9 +41,7 @@ export function AppHeader({
               accessibilityLabel="Back"
               className="h-9 w-9 items-center justify-center rounded-full border border-primary-foreground/20 bg-primary-foreground/15"
             >
-              <Text className="text-base font-bold text-primary-foreground">
-                {"<"}
-              </Text>
+              <ChevronLeftIcon size={18} color="#FFFFFF" strokeWidth={2.2} />
             </AnimatedPressable>
           ) : null}
 
