@@ -225,7 +225,7 @@ export default function CustomersScreen() {
               setCreateError(null);
               setCreateVisible(true);
             }}
-            className="min-h-[36px] items-center justify-center rounded-input border border-primary-foreground/25 bg-primary-foreground/15 px-3 py-1.5"
+            className="min-h-[36px] items-center justify-center rounded-input bg-primary px-3.5 py-1.5"
           >
             <Text className="text-xs font-semibold text-primary-foreground">
               + New

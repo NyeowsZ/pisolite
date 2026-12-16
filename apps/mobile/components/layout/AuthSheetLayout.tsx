@@ -22,29 +22,27 @@ export function AuthSheetLayout({
   const isCompact = height < 700;
 
   return (
-    <View className="flex-1 bg-primary">
+    <View className="flex-1 bg-background">
       <KeyboardAwareScrollView
         lockScrollWhenKeyboardClosed
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ flexGrow: 1 }}
       >
-        <View className="bg-primary">
+        <View className="w-full max-w-md self-center flex-1">
           <AuthBrandHeader
             title={title}
             subtitle={subtitle}
             onBack={onBack}
           />
-          <View className="h-7 rounded-t-[28px] bg-surface" />
-        </View>
 
-        <View
-          className="flex-1 bg-surface px-5"
-          style={{
-            paddingTop: isCompact ? 0 : 4,
-            paddingBottom: Math.max(insets.bottom + 20, isCompact ? 24 : 36),
-          }}
-        >
-          <View className="w-full max-w-md self-center">{children}</View>
+          <View
+            className="mx-4 rounded-card border border-border bg-surface p-5"
+            style={{
+              marginBottom: Math.max(insets.bottom + 20, isCompact ? 20 : 32),
+            }}
+          >
+            {children}
+          </View>
         </View>
       </KeyboardAwareScrollView>
     </View>

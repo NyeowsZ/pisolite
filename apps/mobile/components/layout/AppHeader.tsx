@@ -27,10 +27,10 @@ export function AppHeader({
 
   return (
     <View
-      className="bg-primary px-5"
+      className="border-b border-border-subtle bg-surface px-4"
       style={{
-        paddingTop: insets.top + (isCompact ? 10 : 16),
-        paddingBottom: isCompact ? 18 : 24,
+        paddingTop: insets.top + (isCompact ? 8 : 12),
+        paddingBottom: isCompact ? 12 : 14,
       }}
     >
       <View className="flex-row items-center justify-between gap-3">
@@ -39,9 +39,9 @@ export function AppHeader({
             <AnimatedPressable
               onPress={onBack}
               accessibilityLabel="Back"
-              className="h-9 w-9 items-center justify-center rounded-full border border-primary-foreground/20 bg-primary-foreground/15"
+              className="h-9 w-9 items-center justify-center rounded-full border border-border bg-background"
             >
-              <ChevronLeftIcon size={18} color="#FFFFFF" strokeWidth={2.2} />
+              <ChevronLeftIcon size={18} color="#09090B" strokeWidth={2.2} />
             </AnimatedPressable>
           ) : null}
 
@@ -51,21 +51,21 @@ export function AppHeader({
               accessibilityLabel="PisoLite logo"
               resizeMode="contain"
               className="rounded-input"
-              style={{ width: 38, height: 38 }}
+              style={{ width: 34, height: 34 }}
             />
           ) : null}
 
           <View className="flex-1">
             <Text
               numberOfLines={1}
-              className="text-lg font-bold tracking-tight text-primary-foreground"
+              className="text-xl font-bold tracking-tight text-foreground"
             >
               {title}
             </Text>
             {subtitle ? (
               <Text
                 numberOfLines={1}
-                className="mt-0.5 text-xs font-medium text-primary-foreground/80"
+                className="mt-0.5 text-xs font-medium text-muted-foreground"
               >
                 {subtitle}
               </Text>

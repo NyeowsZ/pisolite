@@ -23,53 +23,49 @@ export function AuthBrandHeader({
 
   return (
     <View
-      className="bg-primary px-5"
+      className="bg-background px-5"
       style={{
-        paddingTop: insets.top + (isCompact ? 12 : 20),
-        paddingBottom: isCompact ? 22 : 30,
+        paddingTop: insets.top + (isCompact ? 16 : 28),
+        paddingBottom: isCompact ? 18 : 24,
       }}
     >
-      <View
-        className="flex-row items-center justify-between"
-        style={{ height: 36, marginBottom: isCompact ? 6 : 10 }}
-      >
-        {onBack ? (
+      {onBack ? (
+        <View className="mb-4 flex-row items-center">
           <AnimatedPressable
             onPress={onBack}
             accessibilityLabel="Back"
-            className="h-9 w-9 items-center justify-center rounded-full border border-primary-foreground/20 bg-primary-foreground/15"
+            className="h-9 w-9 items-center justify-center rounded-full border border-border bg-surface"
           >
-            <ChevronLeftIcon size={18} color="#FFFFFF" strokeWidth={2.2} />
+            <ChevronLeftIcon size={18} color="#09090B" strokeWidth={2.2} />
           </AnimatedPressable>
-        ) : (
-          <View className="h-9 w-9" />
-        )}
-        <View className="h-9 w-9" />
-      </View>
+        </View>
+      ) : null}
 
-      <View className="items-center justify-center">
+      <View className="flex-row items-center gap-3.5">
         <Image
           source={APP_LOGO}
           accessibilityLabel="PisoLite logo"
           resizeMode="contain"
-          className="mb-2.5 rounded-card"
+          className="rounded-card"
           style={{
-            width: isCompact ? 48 : 56,
-            height: isCompact ? 48 : 56,
+            width: isCompact ? 44 : 50,
+            height: isCompact ? 44 : 50,
           }}
         />
-        <Text
-          numberOfLines={1}
-          className="text-center text-2xl font-bold tracking-tight text-primary-foreground"
-        >
-          {title}
-        </Text>
-        <Text
-          numberOfLines={1}
-          className="mt-0.5 text-center text-xs font-medium text-primary-foreground/80"
-        >
-          {subtitle}
-        </Text>
+        <View className="flex-1">
+          <Text
+            numberOfLines={1}
+            className="text-2xl font-bold tracking-tight text-foreground"
+          >
+            {title}
+          </Text>
+          <Text
+            numberOfLines={1}
+            className="mt-0.5 text-xs font-medium text-muted-foreground"
+          >
+            {subtitle}
+          </Text>
+        </View>
       </View>
     </View>
   );
