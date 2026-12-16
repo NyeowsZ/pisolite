@@ -214,7 +214,6 @@
       apiChecking: false,
       apiHealthOK: true,
     };
-    let apiDebounceTimer = null;
 
     const hasBridge = () => typeof window.setupRunPreFlight === 'function';
     const $ = (id) => document.getElementById(id);
@@ -500,7 +499,6 @@
     $('btnRecheck').addEventListener('click', runPreFlight);
     $('chkFreeze').addEventListener('change', updateButtons);
     $('editApiUrl').addEventListener('input', () => {
-      clearTimeout(apiDebounceTimer);
       if (!isCustomApiUrl()) {
         verifyCustomApi();
         return;
@@ -510,13 +508,11 @@
       $('apiOverrideRow').classList.remove('hidden');
       $('apiOverrideRow').classList.add('flex');
       $('apiHealthStatus').className = 'text-[11px] text-muted-foreground';
-      $('apiHealthStatus').textContent = 'Waiting to verify custom server...';
+      $('apiHealthStatus').textContent = 'Click Verify to test server connection before installing.';
       updateButtons();
-      apiDebounceTimer = setTimeout(verifyCustomApi, 600);
     });
     $('btnCheckApi').addEventListener('click', verifyCustomApi);
     $('btnResetApi').addEventListener('click', () => {
-      clearTimeout(apiDebounceTimer);
       $('editApiUrl').value = state.defaultApiUrl;
       verifyCustomApi();
     });
