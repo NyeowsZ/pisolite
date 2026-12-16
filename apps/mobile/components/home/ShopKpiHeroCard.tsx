@@ -1,6 +1,7 @@
 import React from "react";
 import { Text, View } from "react-native";
 import { AnimatedPressable } from "../common/AnimatedPressable";
+import { CARD_SHADOW } from "../common/cardStyles";
 import { formatPeso, type DashboardKpiSummary } from "../../lib/pc-dashboard-utils";
 
 export interface ShopKpiHeroCardProps {
@@ -10,7 +11,10 @@ export interface ShopKpiHeroCardProps {
 
 export function ShopKpiHeroCard({ kpis, onPressSales }: ShopKpiHeroCardProps) {
   return (
-    <View className="rounded-card border border-border bg-surface p-4">
+    <View
+      className="rounded-card border border-border bg-surface p-4"
+      style={CARD_SHADOW as object}
+    >
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-1">
           <Text className="text-xs font-medium text-muted-foreground">

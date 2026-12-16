@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { ComputerDesktopIcon } from "react-native-heroicons/outline";
 import type { PcDto } from "@pisolite/shared";
+import { CARD_SHADOW } from "./common/cardStyles";
 import {
   classifyPcStatus,
   computeWallClockRemainingSeconds,
@@ -71,17 +72,17 @@ export const PcCard: React.FC<PcCardProps> = ({
   const pillTone: PcStatusBadgeTone = isOffline ? "muted" : statusInfo.tone;
   const iconTone: PcStatusBadgeTone = isOffline ? "muted" : statusInfo.tone;
 
-  // Subtle status-driven box surface & accent bar
+  // Crisp white cards with subtle elevation; offline PCs stay flat & recessed
   const boxSurfaceClass = statusInfo.isLowTime
-    ? "border-destructive/30 bg-surface"
+    ? "border-destructive/40 bg-surface"
     : isOffline
-      ? "border-border-subtle bg-muted/50 opacity-75"
+      ? "border-border bg-surface/75 opacity-75"
       : isWarning
-        ? "border-warning/30 bg-surface"
+        ? "border-warning/40 bg-surface"
         : isInfo
-          ? "border-info/30 bg-surface"
+          ? "border-info/40 bg-surface"
           : isActive
-            ? "border-success/35 bg-surface"
+            ? "border-success/40 bg-surface"
             : "border-border bg-surface";
 
   const topAccentClass = statusInfo.isLowTime
@@ -98,7 +99,10 @@ export const PcCard: React.FC<PcCardProps> = ({
     <Pressable
       onPress={() => onPress(pc)}
       className={`overflow-hidden rounded-card border active:opacity-80 ${boxSurfaceClass}`}
-      style={{ minHeight: 132 }}
+      style={[
+        { minHeight: 132 },
+        !isOffline ? (CARD_SHADOW as object) : undefined,
+      ]}
       accessibilityRole="button"
       accessibilityLabel={`Open controls for ${pc.label}, status ${statusInfo.label}`}
     >
