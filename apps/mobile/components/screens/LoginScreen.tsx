@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Keyboard, Text, View } from "react-native";
-import { Redirect, useRouter } from "expo-router";
+import { Redirect, useRouter, type Href } from "expo-router";
 import { ApiError } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-context";
 import { AuthSheetLayout } from "../layout/AuthSheetLayout";
@@ -34,7 +34,7 @@ export function LoginScreen() {
   const passwordInputRef = useRef<FloatingInputHandle | null>(null);
 
   if (status === "authenticated") {
-    return <Redirect href="/" />;
+    return <Redirect href={"/" as Href} />;
   }
 
   async function handleSubmit() {
@@ -64,7 +64,7 @@ export function LoginScreen() {
     try {
       await login(trimmedUser, password);
       setPassword("");
-      router.replace("/");
+      router.replace("/" as Href);
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === "NETWORK_ERROR" || err.isTimeout) {

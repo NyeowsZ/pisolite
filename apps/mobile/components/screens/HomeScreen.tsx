@@ -14,7 +14,6 @@ import type { PcDto } from "@pisolite/shared";
 import { PcCard } from "../pc-card";
 import { PcControlSheet } from "../pc-control-sheet";
 import { AppHeader } from "../layout/AppHeader";
-import { BottomNav } from "../layout/BottomNav";
 import { AnimatedPressable } from "../common/AnimatedPressable";
 import {
   FilterPillBar,
@@ -22,7 +21,6 @@ import {
 } from "../common/FilterPillBar";
 import { ShopKpiHeroCard } from "../home/ShopKpiHeroCard";
 import { HomeSkeleton } from "../home/HomeSkeleton";
-import { OwnerActionsSheet } from "../modals/OwnerActionsSheet";
 import { ownerApi } from "../../lib/api-client";
 import { useAuth } from "../../lib/auth-context";
 import { offlineGrantQueue } from "../../lib/offline-store";
@@ -59,7 +57,6 @@ export function HomeScreen() {
 
   const [pendingGrantsCount, setPendingGrantsCount] = useState(0);
   const [selectedPcId, setSelectedPcId] = useState<string | null>(null);
-  const [actionsSheetOpen, setActionsSheetOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<PcStatusFilter>("all");
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -370,27 +367,6 @@ export function HomeScreen() {
             params: { pcId: pc.id },
           } as Href);
         }}
-      />
-
-      {/* Owner Quick Actions FAB Sheet */}
-      <OwnerActionsSheet
-        visible={actionsSheetOpen}
-        pendingGrantsCount={pendingGrantsCount}
-        isRealtimeLive={realtime.isRealtimeSubscribed}
-        onClose={() => setActionsSheetOpen(false)}
-        onAddPc={() => router.push("/add-pc" as Href)}
-        onOpenOfflineCodes={() => router.push("/offline" as Href)}
-        onOpenSettings={() => router.push("/settings" as Href)}
-        onRefresh={() => void handleRefresh()}
-        onReconnectRealtime={() => realtime.reconnect()}
-        onSignOut={() => void logout()}
-      />
-
-      {/* 3-Tab Floating Bottom Nav + Actions FAB */}
-      <BottomNav
-        activeTab="home"
-        onPressFab={() => setActionsSheetOpen(true)}
-        fabBadgeCount={pendingGrantsCount}
       />
     </View>
   );

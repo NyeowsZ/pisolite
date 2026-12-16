@@ -8,12 +8,12 @@ import {
   Text,
   View,
 } from "react-native";
-import { Redirect, useRouter } from "expo-router";
+import { Redirect } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { ownerApi } from "../lib/api-client";
-import { useAuth } from "../lib/auth-context";
-import { offlineGrantQueue, type OfflineGrantEntry } from "../lib/offline-store";
+import { AppHeader } from "../../components/layout/AppHeader";
+import { ownerApi } from "../../lib/api-client";
+import { useAuth } from "../../lib/auth-context";
+import { offlineGrantQueue, type OfflineGrantEntry } from "../../lib/offline-store";
 import {
   aggregateSalesSummary,
   aggregateUsageSummary,
@@ -26,9 +26,9 @@ import {
   reconcileOfflineGrantSyncResult,
   type SalesPeriodPreset,
   type SalesSourceFilter,
-} from "../lib/owner-screens-utils";
-import { formatPeso } from "../lib/pc-dashboard-utils";
-import { ownerQueryKeys } from "../lib/query-keys";
+} from "../../lib/owner-screens-utils";
+import { formatPeso } from "../../lib/pc-dashboard-utils";
+import { ownerQueryKeys } from "../../lib/query-keys";
 
 const PERIOD_OPTIONS: ReadonlyArray<{ key: SalesPeriodPreset; label: string }> = [
   { key: "today", label: "Today" },
@@ -57,7 +57,6 @@ function formatShortTimestamp(iso: string): string {
 }
 
 export default function SalesAndUsageScreen() {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const { status } = useAuth();
   const isAuthenticated = status === "authenticated";
@@ -170,30 +169,18 @@ export default function SalesAndUsageScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={["top", "left", "right"]}>
-      {/* Header */}
-      <View className="flex-row items-center justify-between border-b border-border bg-surface px-4 py-3">
-        <View className="flex-row items-center gap-3">
-          <Pressable
-            onPress={() => router.back()}
-            className="min-h-[40px] items-center justify-center rounded-input border border-border bg-background px-3"
-          >
-            <Text className="text-xs font-semibold text-foreground">Back</Text>
-          </Pressable>
-          <View>
-            <Text className="text-lg font-bold tracking-tight text-foreground">
-              Sales &amp; Usage
-            </Text>
-            <Text className="text-xs text-muted-foreground">
-              Cash Ledger &amp; PC Time Logs
-            </Text>
-          </View>
-        </View>
-      </View>
+    <View className="flex-1 bg-background">
+      <AppHeader
+        title="Sales & Usage"
+        subtitle="Cash Ledger & PC Time Logs"
+        showLogo
+      />
 
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-4 pt-4 pb-8"
+        contentContainerClassName="px-4 pt-4"
+        contentContainerStyle={{ paddingBottom: 112 }}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -463,6 +450,6 @@ export default function SalesAndUsageScreen() {
           </View>
         ) : null}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

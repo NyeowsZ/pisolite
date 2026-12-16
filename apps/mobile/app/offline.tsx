@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../lib/auth-context";
 import {
@@ -199,7 +199,9 @@ export default function OfflineCodeGeneratorScreen() {
           </Text>
           <Pressable
             onPress={() =>
-              router.replace(status === "authenticated" ? "/" : "/login")
+              router.replace(
+                (status === "authenticated" ? "/" : "/login") as Href,
+              )
             }
             className="mt-5 min-h-[44px] items-center justify-center rounded-input bg-primary px-4 py-3"
           >
@@ -241,7 +243,9 @@ export default function OfflineCodeGeneratorScreen() {
               onPress={() =>
                 router.canGoBack()
                   ? router.back()
-                  : router.replace(status === "authenticated" ? "/" : "/login")
+                  : router.replace(
+                      (status === "authenticated" ? "/" : "/login") as Href,
+                    )
               }
               className="min-h-[44px] justify-center rounded-input border border-border bg-surface px-3.5 py-2"
             >

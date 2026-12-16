@@ -21,6 +21,7 @@ export interface BottomNavProps {
   activeTab: OwnerNavTab;
   onPressFab: () => void;
   fabBadgeCount?: number;
+  onSelectTab?: (tab: OwnerNavTab) => void;
 }
 
 const supportsBoxShadow = Platform.OS !== "android" || Platform.Version >= 28;
@@ -31,13 +32,18 @@ export function BottomNav({
   activeTab,
   onPressFab,
   fabBadgeCount = 0,
+  onSelectTab,
 }: BottomNavProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
   const navigateTab = (tab: OwnerNavTab, href: Href) => {
     if (activeTab === tab) return;
-    router.push(href);
+    if (onSelectTab) {
+      onSelectTab(tab);
+      return;
+    }
+    router.replace(href);
   };
 
   return (
