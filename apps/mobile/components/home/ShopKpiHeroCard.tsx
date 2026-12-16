@@ -27,11 +27,11 @@ const CHART_HEIGHT = 56;
 const PAD_X = 4;
 const PAD_Y = 6;
 
-function formatCompactHour(hour24: number): string {
+function formatHourLabel(hour24: number): string {
   const normalized = ((hour24 % 24) + 24) % 24;
-  if (normalized === 0) return "12a";
-  if (normalized === 12) return "12p";
-  return normalized < 12 ? `${normalized}a` : `${normalized - 12}p`;
+  if (normalized === 0) return "12 AM";
+  if (normalized === 12) return "12 PM";
+  return normalized < 12 ? `${normalized} AM` : `${normalized - 12} PM`;
 }
 
 function buildSparklinePaths(points: ReadonlyArray<number>): {
@@ -86,8 +86,8 @@ export function ShopKpiHeroCard({
     const startHour = Math.max(0, endHour - (count - 1));
     const midHour = Math.round((startHour + endHour) / 2);
     return {
-      start: formatCompactHour(startHour),
-      mid: formatCompactHour(midHour),
+      start: formatHourLabel(startHour),
+      mid: formatHourLabel(midHour),
       end: "Now",
     };
   }, [sparklinePoints.length]);
