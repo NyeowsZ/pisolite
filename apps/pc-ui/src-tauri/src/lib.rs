@@ -133,17 +133,30 @@ pub fn run() {
             exit_app
         ])
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                if is_dev_window() {
-                    if window.label() == "lockscreen" {
-                        window.app_handle().exit(0);
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    if is_dev_window() {
+                        if window.label() == "lockscreen" {
+                            window.app_handle().exit(0);
+                        }
+                        return;
                     }
-                    return;
+                    api.prevent_close();
+                    if window.label() == "dialog" {
+                        let _ = window.hide();
+                    }
                 }
-                api.prevent_close();
-                if window.label() == "dialog" {
-                    let _ = window.hide();
+                WindowEvent::Resized(_) | WindowEvent::Focused(false) => {
+                    if !is_dev_window()
+                        && window.label() == "actionbar"
+                        && window.is_minimized().unwrap_or(false)
+                    {
+                        let _ = window.unminimize();
+                        let _ = window.show();
+                        dock_actionbar_right(window.app_handle());
+                    }
                 }
+                _ => {}
             }
         })
         .run(tauri::generate_context!())
