@@ -292,6 +292,8 @@ export function HomeScreen() {
         <View className="px-4 pt-4">
           <ShopKpiHeroCard
             kpis={kpis}
+            activeFilter={statusFilter}
+            onSelectFilter={setStatusFilter}
             onPressSales={() => router.push("/sales" as Href)}
           />
         </View>
