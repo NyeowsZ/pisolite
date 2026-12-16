@@ -30,6 +30,7 @@ import {
   filterPcsByStatus,
   getRealtimeBadgeInfo,
   getStartOfTodayIso,
+  sortPcsForGrid,
   type PcStatusFilter,
 } from "../../lib/pc-dashboard-utils";
 import { ownerQueryKeys } from "../../lib/query-keys";
@@ -149,7 +150,7 @@ export function HomeScreen() {
   const statusCounts = useMemo(() => computePcStatusCounts(pcs), [pcs]);
 
   const filteredPcs = useMemo(
-    () => filterPcsByStatus(pcs, statusFilter),
+    () => sortPcsForGrid(filterPcsByStatus(pcs, statusFilter)),
     [pcs, statusFilter],
   );
 
@@ -338,15 +339,16 @@ export function HomeScreen() {
           ) : null}
 
           {filteredPcs.length > 0 ? (
-            <View className="gap-3">
+            <View className="flex-row flex-wrap -mx-1.5">
               {filteredPcs.map((pc) => (
-                <PcCard
-                  key={pc.id}
-                  pc={pc}
-                  syncedAtMs={syncedAtMs}
-                  nowMs={nowMs}
-                  onPress={(selected) => setSelectedPcId(selected.id)}
-                />
+                <View key={pc.id} className="w-1/2 p-1.5">
+                  <PcCard
+                    pc={pc}
+                    syncedAtMs={syncedAtMs}
+                    nowMs={nowMs}
+                    onPress={(selected) => setSelectedPcId(selected.id)}
+                  />
+                </View>
               ))}
             </View>
           ) : null}

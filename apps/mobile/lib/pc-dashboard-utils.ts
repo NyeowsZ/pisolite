@@ -391,3 +391,38 @@ export function computePcStatusCounts(
 
   return counts;
 }
+
+function getPcSortPriority(pc: PcDto): number {
+  if (pc.status === "in_use" && pc.active_session?.status !== "paused") {
+    const rem = pc.active_session?.remaining_seconds;
+    if (typeof rem === "number" && rem <= 60) return 0; // Low time first
+    return 1; // Active in_use
+  }
+  if (pc.status === "paused" || pc.active_session?.status === "paused") {
+    return 2;
+  }
+  if (pc.is_maintenance || pc.status === "maintenance") {
+    return 4;
+  }
+  if (pc.status === "offline") {
+    return 5;
+  }
+  return 3; // Locked / Ready
+}
+
+/**
+ * Sorts PCs by operational priority (low-time -> active -> paused -> ready -> maintenance -> offline),
+ * then by keypad_number / natural label order.
+ */
+export function sortPcsForGrid(pcs: ReadonlyArray<PcDto>): PcDto[] {
+  return [...pcs].sort((a, b) => {
+    const prioDiff = getPcSortPriority(a) - getPcSortPriority(b);
+    if (prioDiff !== 0) return prioDiff;
+
+    const aNum = a.keypad_number ?? Number.MAX_SAFE_INTEGER;
+    const bNum = b.keypad_number ?? Number.MAX_SAFE_INTEGER;
+    if (aNum !== bNum) return aNum - bNum;
+
+    return a.label.localeCompare(b.label, undefined, { numeric: true });
+  });
+}

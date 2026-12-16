@@ -15,6 +15,7 @@ import {
   getStartOfTodayIso,
   matchesPcStatusFilter,
   resolveRatePresets,
+  sortPcsForGrid,
   validateGrantInput,
 } from "../pc-dashboard-utils";
 
@@ -353,6 +354,27 @@ describe("pc-dashboard-utils", () => {
       });
       assert.equal(matchesPcStatusFilter(pausedInUse, "in_use"), false);
       assert.equal(matchesPcStatusFilter(pausedInUse, "paused"), true);
+    });
+
+    it("sorts PCs by priority (low-time -> active -> paused -> ready -> maintenance -> offline)", () => {
+      const lowTimePc = makePc({
+        id: "pc-low",
+        label: "PC-09",
+        keypad_number: 9,
+        status: "in_use",
+        active_session: {
+          id: "s-low",
+          type: "guest",
+          status: "active",
+          remaining_seconds: 45,
+        },
+      });
+      const shuffled = [fleet[4]!, fleet[3]!, fleet[1]!, fleet[2]!, fleet[0]!, lowTimePc];
+      const sorted = sortPcsForGrid(shuffled);
+      assert.deepEqual(
+        sorted.map((p) => p.id),
+        ["pc-low", "pc-1", "pc-3", "pc-2", "pc-4", "pc-5"],
+      );
     });
   });
 });
