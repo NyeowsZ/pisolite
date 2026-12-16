@@ -1,8 +1,15 @@
 import React from "react";
 import { Text, View } from "react-native";
+import {
+  BanknotesIcon,
+  ChevronRightIcon,
+} from "react-native-heroicons/outline";
 import { AnimatedPressable } from "../common/AnimatedPressable";
 import { CARD_SHADOW } from "../common/cardStyles";
-import { formatPeso, type DashboardKpiSummary } from "../../lib/pc-dashboard-utils";
+import {
+  formatPeso,
+  type DashboardKpiSummary,
+} from "../../lib/pc-dashboard-utils";
 
 export interface ShopKpiHeroCardProps {
   kpis: DashboardKpiSummary;
@@ -10,19 +17,36 @@ export interface ShopKpiHeroCardProps {
 }
 
 export function ShopKpiHeroCard({ kpis, onPressSales }: ShopKpiHeroCardProps) {
+  const total = Math.max(kpis.totalPcs, 1);
+  const readyPcs = Math.max(0, kpis.onlinePcs - kpis.activeSessions);
+  const activePct = Math.round((kpis.inUsePcs / total) * 100);
+  const pausedPct = Math.round((kpis.pausedPcs / total) * 100);
+  const readyPct = Math.max(
+    0,
+    Math.min(100 - activePct - pausedPct, Math.round((readyPcs / total) * 100)),
+  );
+  const utilizationPct =
+    kpis.totalPcs > 0
+      ? Math.round((kpis.activeSessions / kpis.totalPcs) * 100)
+      : 0;
+
   return (
     <View
       className="rounded-card border border-border bg-surface p-4"
       style={CARD_SHADOW as object}
     >
-      <View className="flex-row items-center justify-between gap-2">
+      {/* Top: Today's Cash Sales + Ledger Link */}
+      <View className="flex-row items-start justify-between gap-3">
         <View className="flex-1">
-          <Text className="text-xs font-medium text-muted-foreground">
-            Today&apos;s Cash Sales
-          </Text>
+          <View className="flex-row items-center gap-1.5">
+            <BanknotesIcon size={15} color="#7C3AED" strokeWidth={2} />
+            <Text className="text-xs font-medium text-muted-foreground">
+              Today&apos;s Cash Sales
+            </Text>
+          </View>
           <Text
             numberOfLines={1}
-            className="mt-1 text-2xl font-bold font-mono tabular-nums tracking-tight text-foreground"
+            className="mt-1 text-3xl font-bold font-mono tabular-nums tracking-tight text-foreground"
           >
             {formatPeso(kpis.todayRevenuePesos)}
           </Text>
@@ -32,42 +56,98 @@ export function ShopKpiHeroCard({ kpis, onPressSales }: ShopKpiHeroCardProps) {
           onPress={onPressSales}
           accessibilityRole="button"
           accessibilityLabel="View sales ledger"
-          className="min-h-[36px] items-center justify-center rounded-full bg-muted px-3.5 py-1.5"
+          className="min-h-[36px] flex-row items-center gap-0.5 px-1 py-1"
         >
-          <Text className="text-xs font-semibold text-foreground">
-            Ledger
-          </Text>
+          <Text className="text-xs font-semibold text-primary">Ledger</Text>
+          <ChevronRightIcon size={14} color="#7C3AED" strokeWidth={2.2} />
         </AnimatedPressable>
       </View>
 
-      <View className="mt-4 flex-row gap-2.5 border-t border-border-subtle pt-3.5">
-        <View className="flex-1 rounded-input bg-background px-3 py-2.5">
+      {/* Fleet Occupancy Bar */}
+      <View className="mt-4">
+        <View className="mb-1.5 flex-row items-center justify-between">
           <Text className="text-[11px] font-medium text-muted-foreground">
-            Online PCs
+            Fleet Occupancy ({kpis.onlinePcs}/{kpis.totalPcs} online)
           </Text>
-          <Text className="mt-0.5 text-base font-bold font-mono tabular-nums text-foreground">
-            {kpis.onlinePcs}/{kpis.totalPcs}
+          <Text className="text-[11px] font-semibold font-mono tabular-nums text-foreground">
+            {utilizationPct}% in use
           </Text>
         </View>
 
-        <View className="flex-1 rounded-input bg-background px-3 py-2.5">
+        <View className="h-2 w-full flex-row overflow-hidden rounded-full bg-muted">
+          {activePct > 0 ? (
+            <View
+              className="h-full bg-success"
+              style={{ width: `${activePct}%` }}
+            />
+          ) : null}
+          {pausedPct > 0 ? (
+            <View
+              className="h-full bg-warning"
+              style={{ width: `${pausedPct}%` }}
+            />
+          ) : null}
+          {readyPct > 0 ? (
+            <View
+              className="h-full bg-primary/35"
+              style={{ width: `${readyPct}%` }}
+            />
+          ) : null}
+        </View>
+      </View>
+
+      {/* 4-Column Operational Breakdown */}
+      <View className="mt-4 flex-row border-t border-border-subtle pt-3.5">
+        <View className="flex-1 items-center border-r border-border-subtle pr-2">
           <Text className="text-[11px] font-medium text-muted-foreground">
             Active
           </Text>
-          <Text className="mt-0.5 text-base font-bold font-mono tabular-nums text-foreground">
-            {kpis.activeSessions}
+          <Text className="mt-0.5 text-base font-bold font-mono tabular-nums text-success">
+            {kpis.inUsePcs}
           </Text>
         </View>
 
-        <View className="flex-1 rounded-input bg-background px-3 py-2.5">
+        <View className="flex-1 items-center border-r border-border-subtle px-2">
+          <Text className="text-[11px] font-medium text-muted-foreground">
+            Ready
+          </Text>
+          <Text className="mt-0.5 text-base font-bold font-mono tabular-nums text-foreground">
+            {readyPcs}
+          </Text>
+        </View>
+
+        <View className="flex-1 items-center border-r border-border-subtle px-2">
+          <Text className="text-[11px] font-medium text-muted-foreground">
+            Paused
+          </Text>
+          <Text className="mt-0.5 text-base font-bold font-mono tabular-nums text-warning">
+            {kpis.pausedPcs}
+          </Text>
+        </View>
+
+        <View className="flex-1 items-center pl-2">
           <Text className="text-[11px] font-medium text-muted-foreground">
             Offline
           </Text>
-          <Text className="mt-0.5 text-base font-bold font-mono tabular-nums text-foreground">
+          <Text className="mt-0.5 text-base font-bold font-mono tabular-nums text-muted-foreground">
             {kpis.offlinePcs}
           </Text>
         </View>
       </View>
+
+      {kpis.pendingOfflineGrants > 0 ? (
+        <View className="mt-3 border-t border-border-subtle pt-2.5 flex-row items-center justify-between">
+          <Text className="text-[11px] font-medium text-warning">
+            {kpis.pendingOfflineGrants} offline grant
+            {kpis.pendingOfflineGrants === 1 ? "" : "s"} pending sync
+          </Text>
+          <AnimatedPressable onPress={onPressSales}>
+            <Text className="text-[11px] font-semibold text-primary">
+              Review
+            </Text>
+          </AnimatedPressable>
+        </View>
+      ) : null}
     </View>
   );
 }
