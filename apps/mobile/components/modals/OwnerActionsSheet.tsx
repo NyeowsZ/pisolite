@@ -44,7 +44,7 @@ function ActionRow({
     <AnimatedPressable
       onPress={onPress}
       accessibilityRole="button"
-      className="min-h-[54px] flex-row items-center gap-3 rounded-input bg-surface px-3.5 py-3"
+      className="min-h-[54px] flex-row items-center gap-3 rounded-input border border-border-subtle bg-surface px-3.5 py-3"
     >
       {icon}
       <View className="flex-1">
