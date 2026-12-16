@@ -67,6 +67,35 @@ type apiHealthResult struct {
 	Message    string `json:"message"`
 }
 
+type diskSpaceInfo struct {
+	RequiredMB uint64 `json:"requiredMb"`
+	FreeMB     uint64 `json:"freeMb"`
+	Drive      string `json:"drive"`
+	OK         bool   `json:"ok"`
+}
+
+func getDiskSpaceInfo(dir string) diskSpaceInfo {
+	target := strings.TrimSpace(dir)
+	if target == "" {
+		target = config.DefaultInstallDir
+	}
+	reqMB := uint64(installer.MinFreeBytes) / (1024 * 1024)
+	drive := filepath.VolumeName(target)
+	if drive == "" {
+		drive = "target drive"
+	}
+	freeBytes, err := installer.FreeDiskSpaceBytes(target)
+	if err != nil {
+		return diskSpaceInfo{RequiredMB: reqMB, Drive: drive, OK: false}
+	}
+	return diskSpaceInfo{
+		RequiredMB: reqMB,
+		FreeMB:     freeBytes / (1024 * 1024),
+		Drive:      drive,
+		OK:         true,
+	}
+}
+
 func checkAPIHealth(apiURL string, client *http.Client) apiHealthResult {
 	trimmed := strings.TrimRight(strings.TrimSpace(apiURL), "/")
 	parsed, err := url.Parse(trimmed)
@@ -279,6 +308,10 @@ func runWebViewWizard(preview bool) int {
 
 	_ = w.Bind("setupCheckAPIHealth", func(apiURL string) apiHealthResult {
 		return checkAPIHealth(apiURL, nil)
+	})
+
+	_ = w.Bind("setupGetDiskSpace", func(dir string) diskSpaceInfo {
+		return getDiskSpaceInfo(dir)
 	})
 
 	_ = w.Bind("setupStartInstall", func(raw installRequest) error {

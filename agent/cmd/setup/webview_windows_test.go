@@ -167,3 +167,16 @@ func TestCheckAPIHealth(t *testing.T) {
 		t.Fatalf("expected invalid URL to fail health check")
 	}
 }
+
+func TestGetDiskSpaceInfo(t *testing.T) {
+	info := getDiskSpaceInfo(t.TempDir())
+	if !info.OK {
+		t.Fatalf("expected OK disk space info for temp dir, got %+v", info)
+	}
+	if info.RequiredMB == 0 {
+		t.Fatalf("expected non-zero RequiredMB")
+	}
+	if info.FreeMB == 0 {
+		t.Fatalf("expected non-zero FreeMB")
+	}
+}

@@ -92,6 +92,7 @@
                 Browse...
               </button>
             </div>
+            <div id="diskSpaceInfo" class="text-[11px] font-mono tabular-nums text-muted-foreground pt-0.5"></div>
           </div>
 
           <div class="space-y-1.5">
@@ -541,10 +542,43 @@
       $('editApiUrl').value = state.defaultApiUrl;
       verifyCustomApi();
     });
+    function formatSpace(mb) {
+      if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
+      return `${mb} MB`;
+    }
+
+    async function refreshDiskSpace() {
+      const dir = $('editDir').value.trim();
+      const el = $('diskSpaceInfo');
+      if (typeof window.setupGetDiskSpace !== 'function') {
+        el.textContent = 'Space required: ~100 MB · Available: 41.2 GB';
+        return;
+      }
+      try {
+        const info = await window.setupGetDiskSpace(dir);
+        if (info && info.ok) {
+          el.className = info.freeMb < info.requiredMb
+            ? 'text-[11px] font-mono tabular-nums text-destructive pt-0.5'
+            : 'text-[11px] font-mono tabular-nums text-muted-foreground pt-0.5';
+          el.textContent = `Space required: ~${info.requiredMb} MB · Available on ${info.drive}: ${formatSpace(info.freeMb)}`;
+        } else {
+          el.className = 'text-[11px] font-mono tabular-nums text-muted-foreground pt-0.5';
+          el.textContent = `Space required: ~${info ? info.requiredMb : 100} MB`;
+        }
+      } catch {
+        el.textContent = 'Space required: ~100 MB';
+      }
+    }
+
     $('btnBrowse').addEventListener('click', async () => {
       const selected = hasBridge() ? await window.setupBrowseFolder() : await mockBridge.browseFolder();
-      if (selected) $('editDir').value = selected;
+      if (selected) {
+        $('editDir').value = selected;
+        await refreshDiskSpace();
+      }
     });
+    $('editDir').addEventListener('change', refreshDiskSpace);
+    $('editDir').addEventListener('blur', refreshDiskSpace);
     $('btnBack').addEventListener('click', () => { if (state.step === 1) showStep(0); });
     $('btnNext').addEventListener('click', async () => {
       if (state.step === 0) {
@@ -577,6 +611,7 @@
       if (meta.iconDataUri) $('brandLogo').src = meta.iconDataUri;
       else $('brandLogo').classList.add('hidden');
       showStep(0);
+      await refreshDiskSpace();
     })();
   </script>
 </body>
