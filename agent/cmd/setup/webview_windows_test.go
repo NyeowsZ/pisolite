@@ -1,0 +1,113 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/pisolite/agent/internal/config"
+	"github.com/pisolite/agent/internal/installer"
+)
+
+func TestBuildSetupMeta(t *testing.T) {
+	meta := buildSetupMeta("https://shop.pisolite.app", `C:\Program Files\PisoLite`, true, []byte{0x00, 0x00, 0x01, 0x00})
+	if meta.APIBaseURL != "https://shop.pisolite.app" {
+		t.Fatalf("expected apiBaseUrl, got %q", meta.APIBaseURL)
+	}
+	if meta.DefaultInstallDir != `C:\Program Files\PisoLite` {
+		t.Fatalf("expected defaultInstallDir, got %q", meta.DefaultInstallDir)
+	}
+	if !meta.Preview {
+		t.Fatalf("expected preview=true")
+	}
+	if !strings.HasPrefix(meta.IconDataURI, "data:image/x-icon;base64,") {
+		t.Fatalf("expected icon data URI, got %q", meta.IconDataURI)
+	}
+
+	emptyMeta := buildSetupMeta("http://localhost:3000", "", false, nil)
+	if emptyMeta.IconDataURI != "" {
+		t.Fatalf("expected empty iconDataUri when iconBytes is nil, got %q", emptyMeta.IconDataURI)
+	}
+}
+
+func TestToPreFlightReportDTO(t *testing.T) {
+	rep := installer.PreFlightReport{
+		Checks: []installer.CheckResult{
+			{Name: "OS", Status: installer.CheckPass, Message: "Windows"},
+			{Name: "Payload", Status: installer.CheckFail, Message: "Missing"},
+		},
+		FreezeDetected: true,
+		FreezeToolName: "Deep Freeze",
+		WebView2OK:     true,
+		ExistingSvc:    true,
+	}
+
+	dto := toPreFlightReportDTO(rep)
+	if len(dto.Checks) != 2 {
+		t.Fatalf("expected 2 checks, got %d", len(dto.Checks))
+	}
+	if !dto.HasBlockingFailures {
+		t.Fatalf("expected HasBlockingFailures=true")
+	}
+	if !dto.FreezeDetected || dto.FreezeToolName != "Deep Freeze" {
+		t.Fatalf("expected FreezeDetected=true with Deep Freeze, got %v %q", dto.FreezeDetected, dto.FreezeToolName)
+	}
+	if !dto.WebView2OK || !dto.ExistingSvc {
+		t.Fatalf("expected WebView2OK and ExistingSvc true")
+	}
+}
+
+func TestBuildPreviewPreFlightReport(t *testing.T) {
+	dto := buildPreviewPreFlightReport("https://demo.pisolite.app")
+	if dto.HasBlockingFailures {
+		t.Fatalf("preview report should not have blocking failures")
+	}
+	if len(dto.Checks) < 6 {
+		t.Fatalf("expected realistic preview checks, got %d", len(dto.Checks))
+	}
+	if !dto.FreezeDetected {
+		t.Fatalf("expected preview report to demonstrate freeze warning banner")
+	}
+	foundAPI := false
+	for _, c := range dto.Checks {
+		if strings.Contains(c.Message, "https://demo.pisolite.app") {
+			foundAPI = true
+			break
+		}
+	}
+	if !foundAPI {
+		t.Fatalf("expected preview report to include API URL")
+	}
+}
+
+func TestNormalizeInstallRequest(t *testing.T) {
+	req := normalizeInstallRequest(installRequest{
+		InstallDir: "   ",
+		DoService:  true,
+		DoUninst:   false,
+		DoWebView2: true,
+		DoStartSvc: false,
+	})
+	if req.InstallDir != config.DefaultInstallDir {
+		t.Fatalf("expected default install dir %q, got %q", config.DefaultInstallDir, req.InstallDir)
+	}
+	if !req.DoService || req.DoUninst || !req.DoWebView2 || req.DoStartSvc {
+		t.Fatalf("boolean flags should be preserved")
+	}
+
+	custom := normalizeInstallRequest(installRequest{InstallDir: `  D:\PisoLite  `})
+	if custom.InstallDir != `D:\PisoLite` {
+		t.Fatalf("expected trimmed custom dir, got %q", custom.InstallDir)
+	}
+}
+
+func TestEmbeddedWizardHTML(t *testing.T) {
+	if !strings.Contains(embeddedWizardHTML, "PisoLite PC Agent Setup") {
+		t.Fatalf("embeddedWizardHTML missing title")
+	}
+	if !strings.Contains(embeddedWizardHTML, "--color-primary: #7C3AED") {
+		t.Fatalf("embeddedWizardHTML missing DESIGN_CONTEXT primary token")
+	}
+	if !strings.Contains(embeddedWizardHTML, "setupRunPreFlight") || !strings.Contains(embeddedWizardHTML, "setupStartInstall") {
+		t.Fatalf("embeddedWizardHTML missing Go bridge bindings")
+	}
+}

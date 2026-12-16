@@ -33,11 +33,12 @@ func main() {
 	dryRun := flag.Bool("dry-run", false, "Run all pre-flight checks in CLI mode without modifying the system")
 	silent := flag.Bool("silent", false, "Run unattended CLI installation without opening the GUI wizard")
 	force := flag.Bool("force", false, "Skip interactive confirmation prompts (e.g. Deep Freeze warning)")
+	preview := flag.Bool("preview", false, "Open the Setup Wizard UI in safe preview mode without modifying the system")
 	flag.Parse()
 
-	// Default mode (double-click): open native Windows Setup Wizard GUI immediately (pre-flight runs async)
+	// Default mode (double-click or -preview): open modern WebView2 Setup Wizard (with Win32 fallback)
 	if !*dryRun && !*silent {
-		os.Exit(runWizardGUI())
+		os.Exit(runWebViewWizard(*preview))
 	}
 
 	rep := installer.RunPreFlight(buildPreFlightOpts(*dryRun))
